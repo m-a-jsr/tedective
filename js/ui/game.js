@@ -87,7 +87,9 @@ export function renderGame(root, app, puzzle, opts = {}) {
     fill(tools, 
       markBtn,
       btn("bulb", "Nápověda", onHint),
-      btn("undo", "Zpět", () => { if (s.undo()) { save(); draw(); } else toast("Není co vrátit."); }),
+      // undo takes back marks and cards filled in from the book (verdicts are final): greyed out when there are none
+      Object.assign(btn("undo", "Zpět", () => { if (s.undo()) { save(); draw(); } }),
+        { disabled: !s.history.length, title: "Vrátí poslední značku" }),
       s.solved ? null : btn("pause", "Pauza", () => setPaused(true)),
       h("details", { class: "more" },
         h("summary", { class: "tool", "aria-label": "Další" }, icon("dots")),
@@ -121,17 +123,60 @@ export function renderGame(root, app, puzzle, opts = {}) {
       hint?.statementCells.includes(i) ? "hint-st" : "",
       focus?.from === i ? "focus-from" : "", focus?.named.has(i) ? "focus-named" : focus?.about.has(i) ? "focus-about" : "",
       // long statements get a smaller font so the card keeps its size
-      text && text.length > 75 ? "text-xl" : text && text.length > 55 ? "text-l" : ""].filter(Boolean).join(" ");
+      // a card with text is compact (small photo next to the name), so turning it over does not make it bigger
+      solved || text ? "compact" : "",
+      lengthClass(text)].filter(Boolean).join(" ");
     return h("button", { class: cls, onclick: () => onCard(i), "aria-label": `${puzzle.grid.label(i)} ${puzzle.names[i]}` },
       h("span", { class: "coord" }, puzzle.grid.label(i)),
       solved && i === puzzle.star && puzzle.number != null
         ? h("span", { class: "star" }, icon("star", 14), h("span", { class: "num" }, puzzle.number)) : null,
-      avatar(puzzle.names[i], app.photos, puzzle.roles[i]),
-      h("span", { class: "name" }, puzzle.names[i]),
-      h("span", { class: "role" }, puzzle.roles[i]),       // the role stays: statements about roles need it
-      solved ? h("span", { class: "verdict" }, words(theme, state).sg) : null,
+      h("span", { class: "head" }, avatar(puzzle.names[i], app.photos, puzzle.roles[i]),
+        h("span", { class: "name" }, puzzle.names[i])),
+      h("span", { class: "sub" }, h("span", { class: "role" }, puzzle.roles[i]),   // the role stays: statements about roles need it
+        solved ? h("span", { class: "verdict" }, words(theme, state).sg) : null),
       text ? h("span", { class: s.visible(i) ? "text statement" : "text quote" }, text) : null);
   }
+
+  const lengthClass = text => text && text.length > 75 ? "text-xl" : text && text.length > 55 ? "text-l" : "";
+  /** Every card gets, for the whole game, the height of the tallest card once turned over (with its statement
+   *  or quote), so turning a card over never makes it or its row bigger. Measured on invisible copies. */
+  function sizeCards() {
+    const longWord = [true, false].map(v => words(theme, v).sg).sort((x, y) => y.length - x.length)[0];
+    const probe = h("div", { class: grid.className, "aria-hidden": "true",
+      style: `--cols:${puzzle.grid.cols};position:absolute;visibility:hidden;pointer-events:none;width:${grid.clientWidth}px;grid-auto-rows:auto` });
+    for (let i = 0; i < puzzle.grid.n; i++) {
+      const text = puzzle.statements.has(i) ? puzzle.texts[i] : puzzle.quotes[i] ? `„${puzzle.quotes[i]}“` : null;
+      probe.append(h("div", { class: ["card compact good", lengthClass(text)].join(" ") },
+        h("span", { class: "coord" }, puzzle.grid.label(i)),
+        h("span", { class: "head" }, avatar(puzzle.names[i], app.photos, puzzle.roles[i]), h("span", { class: "name" }, puzzle.names[i])),
+        h("span", { class: "sub" }, h("span", { class: "role" }, puzzle.roles[i]), h("span", { class: "verdict" }, longWord)),
+        // measured at 10 px: a long text then fits with a smaller font (fitTexts) instead of making all cards tall
+        text ? h("span", { class: "text overflow", style: "font-size:10px" }, text) : null));
+    }
+    grid.after(probe);
+    const tallest = Math.max(...[...probe.children].map(c => c.offsetHeight));
+    probe.remove();
+    grid.style.gridAutoRows = `minmax(${Math.ceil(tallest)}px, 1fr)`;
+  }
+
+  /** Safety net: a text that still does not fit gets a smaller font; only if even the smallest does not fit,
+   *  the card grows (and with it its row: all rows keep the same height). */
+  function fitTexts() {
+    for (const t of grid.querySelectorAll(".card .text")) {
+      t.style.fontSize = "";
+      t.classList.remove("overflow");
+      let fs = parseFloat(getComputedStyle(t).fontSize);
+      while (t.scrollHeight > t.clientHeight + 1 && fs > 9) {
+        fs -= 0.5;
+        t.style.fontSize = fs + "px";
+      }
+      if (t.scrollHeight > t.clientHeight + 1) t.classList.add("overflow");
+    }
+  }
+  let fitWidth = 0;
+  new ResizeObserver(() => {
+    if (grid.isConnected && grid.clientWidth && grid.clientWidth !== fitWidth) { fitWidth = grid.clientWidth; sizeCards(); fitTexts(); }
+  }).observe(grid);
 
   function draw() {
     mistakes.textContent = s.mistakes ? `chyby ${s.mistakes}` : "";
@@ -147,6 +192,7 @@ export function renderGame(root, app, puzzle, opts = {}) {
     if (bookMode === "fill") banner.replaceChildren(h("p", {}, "Máš v knize vyřešené ještě jiné karty? Ťukni na ně."),
       h("button", { class: "primary", onclick: () => { bookMode = null; save(); draw(); } }, "Hrát dál"));
     grid.replaceChildren(...Array.from({ length: puzzle.grid.n }, (_, i) => card(i)));
+    fitTexts();
     shown = new Set(s.known.keys());
     summary.hidden = !s.solved;
     if (s.solved) showSummary();

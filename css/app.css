@@ -56,6 +56,7 @@ input { background: var(--panel); border: 1px solid var(--line); border-radius: 
 .game { max-width: 1100px; margin: 0 auto; padding: 10px 12px 120px; }
 .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .tool { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.tool:disabled { opacity: .4; cursor: default; }
 .tool.on { background: var(--accent); color: var(--panel); border-color: var(--accent); }
 /* the scroll box clips whatever sticks out of it: room for card edges (glow up to 12px) and focus rings */
 .grid-wrap { overflow-x: auto; padding: 12px 12px 18px; margin: -12px -12px -12px; }
@@ -91,6 +92,25 @@ img.avatar { object-fit: cover; padding: 0; }
 .card.focus-named { outline: 3px double var(--accent); outline-offset: 3px; outline-width: 6px; }
 .card.text-l .text { font-size: 11px; }
 .card.text-xl .text { font-size: 10px; letter-spacing: -.01em; }
+/* every row is as high as the tallest one, and a card with text is compact: the photo shrinks next to the name,
+   the text gets the rest of the card and adds no height to it (fitTexts shrinks a long one), so cards do not grow */
+.grid { grid-auto-rows: 1fr; }
+.card .head { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 100%; }
+.card .sub { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 5px; align-items: baseline; }
+.card.compact { padding-top: 17px; gap: 1px; }
+.card.compact .head { flex-direction: row; gap: 4px; justify-content: center; }
+.card.compact .avatar { width: 18px; height: 18px; font-size: 7px; flex: none; }
+.card.compact .name { font-size: 11.5px; line-height: 1.15; }
+.card.compact .role { font-size: 10.5px; }
+.card.compact .verdict { font-size: 10px; }
+.card.compact .text { flex: 1 1 0; min-height: 0; overflow: hidden; margin-top: 2px; width: 100%; }
+.card.compact .text.overflow { flex-basis: auto; }
+/* narrow cards (5 columns on a phone): no room for the photo next to the name, so a turned card shows just the name */
+.grid .card { container-type: inline-size; }
+@container (max-width: 72px) {
+  .card.compact .avatar { display: none; }
+  .card.compact .name { font-size: 10.5px; }
+}
 /* setting "ztlumit vyřešené karty": solved cards stay readable, just quieter */
 .grid.dim-solved .card.good, .grid.dim-solved .card.bad { opacity: .62; filter: saturate(.6); }
 .grid.dim-solved .card.focus-from, .grid.dim-solved .card.focus-about, .grid.dim-solved .card.focus-named { opacity: 1; filter: none; }
