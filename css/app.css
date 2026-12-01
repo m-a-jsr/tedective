@@ -57,7 +57,8 @@ input { background: var(--panel); border: 1px solid var(--line); border-radius: 
 .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .tool { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
 .tool.on { background: var(--accent); color: var(--panel); border-color: var(--accent); }
-.grid-wrap { overflow-x: auto; padding-bottom: 6px; }
+/* the scroll box clips whatever sticks out of it: room for card edges (glow up to 12px) and focus rings */
+.grid-wrap { overflow-x: auto; padding: 12px 12px 18px; margin: -12px -12px -12px; }
 .grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px; }
 .grid.cols-6 { grid-template-columns: repeat(6, minmax(92px, 1fr)); }
 .card { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;
@@ -71,7 +72,7 @@ img.avatar { object-fit: cover; padding: 0; }
 .card .name { font-weight: 600; font-size: 13px; line-height: 1.2; overflow-wrap: anywhere; }
 .card .role { font-size: 12px; color: var(--muted); }
 .card .verdict { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-.card .text { font-size: 12px; line-height: 1.3; margin-top: 4px; text-align: left; overflow-wrap: anywhere; }
+.card .text { font-size: 12px; line-height: 1.3; margin-top: 4px; text-align: center; overflow-wrap: anywhere; }
 .card .quote { font-style: italic; }
 .card.hidden .statement { color: var(--muted); }
 .card.good { background: var(--good); border-color: var(--good-line); color: var(--good-text); }
@@ -102,6 +103,8 @@ img.avatar { object-fit: cover; padding: 0; }
 .help .terms { margin: 0; display: grid; grid-template-columns: minmax(110px, 34%) 1fr; gap: 8px 14px; }
 .help .terms dt { font-weight: 600; }
 .help .terms dd { margin: 0; }
+/* a light line between the explanations */
+.help .terms dt:not(:first-of-type), .help .terms dd:not(:first-of-type) { border-top: 1px solid var(--line); padding-top: 8px; }
 .photo-edit { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .photo-edit .thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
 .photo-edit .thumb { display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -290,6 +293,8 @@ button.small { font-size: 13px; padding: 6px 10px; }
 .tile.full { border-color: var(--good-line); }
 .tile.full .count { color: var(--good-line); font-weight: 600; }
 .detail[hidden] { display: none; }
+.tiles .detail { grid-column: 1 / -1; }
+.tile.open { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .detail .who-row { display: flex; gap: 12px; align-items: center; }
 .detail h2 { margin: 0; font-size: 17px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .detail .group { font-size: 13px; font-weight: 400; color: var(--muted); }

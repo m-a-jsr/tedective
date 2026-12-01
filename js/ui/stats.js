@@ -57,7 +57,8 @@ export function renderStats(root, app) {
         h("dl", {},
           row("Chyby celkem", sum(played, e => e.mistakes)),
           row("Nápovědy celkem", sum(solves, e => e.hints[0] + e.hints[1] + (e.bookHint ? 1 : 0))),
-          row("Bez chyby po sobě – nejvíc", bestClean),
+          // mistakes made in the paper book are unknown, so puzzles marked as solved there do not count here
+          row("Bez chyby po sobě – nejvíc (jen řešené v aplikaci)", bestClean),
           row("Dny po sobě – teď / nejvíc", `${days.current} / ${days.best}`))),
       h("section", { class: "panel" }, h("h2", {}, "Čas"),
         h("p", { class: "note" }, "Jen hádanky hrané od začátku v aplikaci."),

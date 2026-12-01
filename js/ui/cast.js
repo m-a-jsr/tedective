@@ -67,7 +67,7 @@ export function renderCast(root, app) {
   const plain = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const st = { query: "", group: "", open: {}, expanded: null, editing: null, photo: null, form: null };
   const body = h("div", { class: "cast-sections" });
-  const search = h("input", { type: "search", placeholder: "Hledat jméno, skupinu nebo hlášku", "aria-label": "Hledat",
+  const search = h("input", { type: "search", placeholder: "Hledat…", "aria-label": "Hledat jméno, skupinu nebo hlášku", title: "Hledá ve jménech, skupinách i hláškách",
     oninput: () => { st.query = search.value; draw(); } });
   const groupSel = h("select", { "aria-label": "Skupina", onchange: () => { st.group = groupSel.value; draw(); } });
 
@@ -76,7 +76,7 @@ export function renderCast(root, app) {
   const groups = () => [...new Set([...app.content.cast, ...app.castData.own].map(c => c.group))].sort(czechCompare);
 
   const fold = (key, title, count, children) => {
-    const open = st.open[key] || (st.query && count > 0);
+    const open = Boolean(st.open[key] || (st.query && count > 0));   // folded by default (an empty query is "" → must not open)
     const el = h("details", { class: "panel fold", open },
       h("summary", {}, h("span", {}, title), h("span", { class: "count" }, count)), children);
     el.addEventListener("toggle", () => { st.open[key] = el.open; });

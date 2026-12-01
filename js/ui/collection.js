@@ -38,23 +38,33 @@ export function renderCollection(root, app) {
   const withOwn = cast.filter(c => c.quotes.length).sort((a, b) => czechCompare(a.name, b.name));
   const total = withOwn.reduce((n, c) => n + c.quotes.length, 0);
   const seen = withOwn.reduce((n, c) => n + (byName.get(c.name)?.size ?? 0), 0);
+  // the opened character's quotes appear as a full-width row right under the row of its tile
   const detail = h("div", { class: "panel detail", hidden: true });
+  let openTile = null;
 
-  const open = c => {
+  const open = (c, tile) => {
+    if (openTile === tile) { detail.hidden = true; tile.classList.remove("open"); openTile = null; return; }
+    openTile?.classList.remove("open");
+    openTile = tile;
+    tile.classList.add("open");
     const got = byName.get(c.name) ?? new Set();
     fill(detail,
       h("div", { class: "who-row" }, avatar(c.name, photos, c.group), h("h2", {}, c.name, h("span", { class: "group" }, c.group))),
       h("ul", { class: "own-quotes" }, c.quotes.map(q => got.has(q)
         ? h("li", {}, `„${q}“`)
         : h("li", { class: "locked" }, icon("lock", 14), " zatím neviděná"))));
+    detail.hidden = true;                          // out of the flow while the row is measured
+    const row = tiles.filter(t => t.offsetTop === tile.offsetTop);
+    row[row.length - 1].after(detail);
     detail.hidden = false;
     detail.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
   const tiles = withOwn.map(c => {
     const n = byName.get(c.name)?.size ?? 0;
-    return h("button", { class: `tile ${n === c.quotes.length ? "full" : n ? "some" : ""}`, onclick: () => open(c) },
+    const tile = h("button", { class: `tile ${n === c.quotes.length ? "full" : n ? "some" : ""}`, onclick: () => open(c, tile) },
       avatar(c.name, photos, c.group), h("span", { class: "name" }, c.name), h("span", { class: "count" }, `${n}/${c.quotes.length}`));
+    return tile;
   });
 
   const seenGeneral = quotes.filter(q => general.has(q.text));
@@ -62,8 +72,7 @@ export function renderCollection(root, app) {
     bar(app.profiles[app.profile]?.name, "Sbírka"),
     h("main", { class: "collection" },
       h("p", { class: "note" }, `Vlastní hlášky postav: ${seen}/${total}. Hláška se odemkne, když ji uvidíš na vyřešené kartě.`),
-      detail,
-      h("div", { class: "tiles" }, tiles),
+      h("div", { class: "tiles" }, tiles, detail),
       h("section", { class: "panel" },
         h("h2", {}, `Obecné hlášky ${seenGeneral.length}/${quotes.length}`),
         seenGeneral.length
