@@ -83,11 +83,12 @@ img.avatar { object-fit: cover; padding: 0; }
 .card.mark-r { outline: 2px dashed var(--bad-line); outline-offset: -4px; }
 .card.picked { border: 2px solid var(--accent); }
 .card.hint-st .statement { background: var(--doing); color: var(--doing-text); border-radius: 4px; }
-.card.hint-cell { box-shadow: 0 0 0 3px var(--doing-text); }
+/* highlights are outlines, not shadows: the card edges from Vzhled (bronze …) are shadows and would hide them */
+.card.hint-cell { outline: 3px solid var(--doing-text); outline-offset: 4px; }
 /* tapped solved card: who its statement is about (focus-about) and whom it names (focus-named) */
-.card.focus-from { box-shadow: 0 0 0 3px var(--accent); }
-.card.focus-about { box-shadow: inset 0 0 0 3px var(--accent); }
-.card.focus-named { box-shadow: inset 0 0 0 3px var(--accent), 0 0 0 3px var(--accent); }
+.card.focus-from { outline: 3px solid var(--accent); outline-offset: 4px; }
+.card.focus-about { outline: 3px solid var(--accent); outline-offset: -5px; }
+.card.focus-named { outline: 3px double var(--accent); outline-offset: 3px; outline-width: 6px; }
 .card.text-l .text { font-size: 11px; }
 .card.text-xl .text { font-size: 10px; letter-spacing: -.01em; }
 /* setting "ztlumit vyřešené karty": solved cards stay readable, just quieter */
