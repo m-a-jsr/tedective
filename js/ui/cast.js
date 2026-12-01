@@ -4,6 +4,7 @@
 import * as photos from "../data/photos.js";
 import { czechCompare } from "../logic/czech.js";
 import { avatar, fill, h, icon, toast } from "./dom.js";
+import { GENERATOR_LEVEL } from "../game/progression.js";
 import { generatorUnlocked } from "./generator.js";
 
 const QUOTE_CATS = { filip: "Od autora", zajimavosti: "Zajímavosti", hiragana: "Hiragana", "anglictina-c2": "Angličtina C2" };
@@ -48,7 +49,21 @@ async function photoEditor(c, app, onChange) {
 
 export function renderCast(root, app) {
   const { cast, quotes } = app.content;
-  const editable = generatorUnlocked(app).open;
+  const lock = generatorUnlocked(app);
+  const editable = lock.open;
+  if (!lock.open) {
+    // the whole bank stays closed until then: characters and quotes are discovered through play (Sbírka)
+    root.replaceChildren(
+      h("header", { class: "bar" },
+        h("a", { class: "back", href: "#/", "aria-label": "Zpět" }, icon("back")),
+        h("h1", {}, "Postavy a hlášky")),
+      h("main", { class: "cast" }, h("section", { class: "panel locked-panel" },
+        icon("lock", 28), h("h2", {}, "Zatím zamčeno"),
+        h("p", {}, `Postavy a hlášky se odemknou spolu s tvorbou vlastních hádanek a fotek: na levelu ${GENERATOR_LEVEL}, ` +
+          "nebo po vyřešení všech hádanek z knihy – podle toho, co přijde dřív. Do té doby je objevuješ ve hře, najdeš je ve Sbírce."),
+        h("p", { class: "note" }, `Level ${app.level.level}/${GENERATOR_LEVEL} · vyřešeno ${lock.solved}/${lock.total}.`))));
+    return;
+  }
   let tab = "postavy", query = "", filter = "";
   let editing = null;   // name of the character whose photos are open
   const list = h("div", { class: "cast-list" });
