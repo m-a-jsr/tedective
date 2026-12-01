@@ -46,6 +46,22 @@ export function renderGame(root, app, puzzle, opts = {}) {
   const tools = h("div", { class: "tools" });
   const banner = h("div", { class: "banner", hidden: true });
   const grid = h("div", { class: `grid cols-${puzzle.grid.cols}`, style: `--cols:${puzzle.grid.cols}` });
+  const gridWrap = h("div", { class: "grid-wrap" }, grid);
+  // 6×9 on a narrow screen: the grid is laid out at its normal width and scaled down to fit, so every card is
+  // seen at once (pinch to zoom in); the negative margins give back the room the scaling saved
+  const fitGrid = () => {
+    if (puzzle.grid.cols < 6) return;
+    grid.style.transform = grid.style.marginRight = grid.style.marginBottom = grid.style.width = "";
+    const room = gridWrap.clientWidth - 24, w = grid.scrollWidth;   // 24: the wrap's side padding; w: 6 columns at their minimum
+    if (!room || w <= room + 1) return;
+    const k = room / w;
+    grid.style.width = `${w}px`;
+    grid.style.transform = `scale(${k})`;
+    grid.style.marginRight = `${-w * (1 - k)}px`;
+    grid.style.marginBottom = `${-grid.offsetHeight * (1 - k)}px`;
+  };
+  new ResizeObserver(fitGrid).observe(gridWrap);
+  new ResizeObserver(fitGrid).observe(grid);
   const sheet = h("div", { class: "sheet", hidden: true });
   const summary = h("div", { class: "summary panel", hidden: true });
   // pause cover; its picture becomes selectable in the Vzhled step
@@ -62,7 +78,7 @@ export function renderGame(root, app, puzzle, opts = {}) {
       h("h1", {}, puzzle.title, h("small", {}, theme.title)),
       mistakes,
       h("button", { class: "help-btn", "aria-label": "Vysvětlivky", title: "Vysvětlivky", onclick: () => showHelp(true) }, icon("help", 22))),
-    h("main", { class: "game" }, tools, banner, h("div", { class: "grid-wrap" }, grid), summary),
+    h("main", { class: "game" }, tools, banner, gridWrap, summary),
     sheet, cover, helpPanel);
 
   // explanations over the game; the game pauses while they are open

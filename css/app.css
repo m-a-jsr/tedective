@@ -61,7 +61,11 @@ input { background: var(--panel); border: 1px solid var(--line); border-radius: 
 /* the scroll box clips whatever sticks out of it: room for card edges (glow up to 12px) and focus rings */
 .grid-wrap { overflow-x: auto; padding: 12px 12px 18px; margin: -12px -12px -12px; }
 .grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px; }
-.grid.cols-6 { grid-template-columns: repeat(6, minmax(92px, 1fr)); }
+.grid.cols-6 { grid-template-columns: repeat(6, minmax(92px, 1fr)); transform-origin: 0 0; }
+/* 6×9 cards are tall: the face-down photo, name and group get bigger */
+.grid.cols-6 .card:not(.compact) .avatar { width: 52px; height: 52px; font-size: 17px; }
+.grid.cols-6 .card:not(.compact) .name { font-size: 15px; }
+.grid.cols-6 .card:not(.compact) .role { font-size: 13px; }
 .card { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;
   min-height: 112px; padding: 18px 5px 8px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel);
   transition: transform .25s, background-color .25s; }
