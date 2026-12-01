@@ -1,41 +1,63 @@
 // Czech word forms per theme, count phrases and alphabetical order (port of gen/themes.py and gen/czech.py).
 // State 1 is the "marked" state (criminal, greasy, lazy, hidden spider), state 0 the other one.
 
-const adj = (sg, pl, gen, acc) => ({ sg, pl, gen, acc, all: `všichni ${pl}`, none: `žádný ${sg}`, none1: "žádný" });
+// ins1/ins: instrumental singular/plural ('sousedí s 1 mastným', 'se 2 mastnými'); every: 'každý'/'každé'.
+const adj = (sg, pl, gen, acc, ins1, ins) =>
+  ({ sg, pl, gen, acc, all: `všichni ${pl}`, none: `žádný ${sg}`, none1: "žádný", ins1, ins, every: "každý" });
 
 export const THEMES = {
   zlocin: {
     key: "zlocin", title: "Zločinec, nebo nevinný?",
-    marked: { sg: "zločinec", pl: "zločinci", gen: "zločinců", acc: "zločince", all: "všichni zločinci", none: "žádný zločinec", none1: "žádný" },
-    clear: adj("nevinný", "nevinní", "nevinných", "nevinné"),
+    marked: { sg: "zločinec", pl: "zločinci", gen: "zločinců", acc: "zločince", all: "všichni zločinci", none: "žádný zločinec", none1: "žádný",
+              ins1: "zločincem", ins: "zločinci", every: "každý" },
+    clear: adj("nevinný", "nevinní", "nevinných", "nevinné", "nevinným", "nevinnými"),
   },
   mastny: {
     key: "mastny", title: "Mastný, nebo čistý?",
-    marked: adj("mastný", "mastní", "mastných", "mastné"),
-    clear: adj("čistý", "čistí", "čistých", "čisté"),
+    marked: adj("mastný", "mastní", "mastných", "mastné", "mastným", "mastnými"),
+    clear: adj("čistý", "čistí", "čistých", "čisté", "čistým", "čistými"),
   },
   liny: {
     key: "liny", title: "Líný, nebo akční?",
-    marked: adj("líný", "líní", "líných", "líné"),
-    clear: adj("akční", "akční", "akčních", "akční"),
+    marked: adj("líný", "líní", "líných", "líné", "líným", "línými"),
+    clear: adj("akční", "akční", "akčních", "akční", "akčním", "akčními"),
   },
   pavouk: {
     key: "pavouk", title: "Skrytý pavouk, nebo v duši kůzle?",
     marked: { sg: "skrytý pavouk", pl: "skrytí pavouci", gen: "skrytých pavouků", acc: "skryté pavouky",
-              all: "všichni skrytí pavouci", none: "žádný skrytý pavouk", none1: "žádný" },
-    clear: { sg: "kůzle", pl: "kůzlata", gen: "kůzlat", acc: "kůzlata", all: "všechna kůzlata", none: "žádné kůzle", none1: "žádné" },
+              all: "všichni skrytí pavouci", none: "žádný skrytý pavouk", none1: "žádný",
+              ins1: "skrytým pavoukem", ins: "skrytými pavouky", every: "každý" },
+    clear: { sg: "kůzle", pl: "kůzlata", gen: "kůzlat", acc: "kůzlata", all: "všechna kůzlata", none: "žádné kůzle", none1: "žádné",
+             ins1: "kůzletem", ins: "kůzlaty", every: "každé" },
   },
 };
 
-/** Plural forms of a Czech adjective in masculine singular (-ý hard, -í soft), or null if it is neither. */
+/** Forms of a Czech adjective in masculine singular (-ý hard, -í soft), or null if it is neither. */
 export function adjForms(word) {
   const w = word.trim().toLowerCase();
   if (!/^[a-záčďéěíňóřšťúůýž]+[ýí]$/.test(w)) return null;
-  if (w.endsWith("í")) return adj(w, w, `${w.slice(0, -1)}ích`, w);
+  if (w.endsWith("í")) return adj(w, w, `${w.slice(0, -1)}ích`, w, `${w}m`, `${w}mi`);
   const stem = w.slice(0, -1);
   const soft = [["chý", "ší"], ["cký", "čtí"], ["ský", "ští"], ["ký", "cí"], ["hý", "zí"], ["rý", "ří"], ["ý", "í"]];
   const [end, rep] = soft.find(([e]) => w.endsWith(e));
-  return adj(w, w.slice(0, -end.length) + rep, `${stem}ých`, `${stem}é`);
+  return adj(w, w.slice(0, -end.length) + rep, `${stem}ých`, `${stem}é`, `${stem}ým`, `${stem}ými`);
+}
+
+/** '1 mastný' / '2 mastní' / '5 mastných' / 'žádný mastný' (nominative count, gen/themes.py nom). */
+export function nom(w, k) {
+  if (k === 0) return w.none;
+  if (k === 1) return `1 ${w.sg}`;
+  if (k >= 2 && k <= 4) return `${k} ${w.pl}`;
+  return `${k} ${w.gen}`;
+}
+
+/** Preposition before a number read aloud: 'se' (dvěma, třemi, čtyřmi, šesti, sedmi), else 's'. */
+export const sPrep = k => ([2, 3, 4, 6, 7].includes(k) ? "se" : "s");
+
+/** 's 1 mastným' / 'se 2 mastnými' / 's žádným mastným' (gen/themes.py ins). */
+export function ins(w, k) {
+  if (k === 0) return `s žádným ${w.ins1}`;
+  return `${sPrep(k)} ${k} ${k === 1 ? w.ins1 : w.ins}`;
 }
 
 /** A theme from two adjectives (the marked state first), or null if one of them is not usable. */

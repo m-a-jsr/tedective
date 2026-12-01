@@ -30,6 +30,13 @@ export function merge(local, remote, base) {
       merged[key] = keepLocal ? L : R;
       if (!keepLocal) toLocal.push(key);
     }
+    else if (key.startsWith("photo/") && L && R && !L.deleted && !R.deleted) {
+      // own photos of a character added on two devices: keep all of them, show the later choice
+      const later = L.updatedAt >= R.updatedAt ? L : R;
+      const uploads = [...new Set([...(L.uploads ?? []), ...(R.uploads ?? [])])];
+      merged[key] = { ...later, uploads, updatedAt: Math.max(L.updatedAt, R.updatedAt) + 1 };   // a new version for both sides
+      toLocal.push(key);
+    }
     else if (key.startsWith("seen/") && L && R) {
       // "Novinky read up to": both devices just moved it forward, the later point wins
       const keepLocal = (L.upto ?? 0) >= (R.upto ?? 0);
@@ -91,7 +98,10 @@ export class Sync {
     this.set("syncing");
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
-        if (await this.attempt(token)) return;
+        if (await this.attempt(token)) {
+          await this.afterSync?.(token);          // files beside the records (own photos)
+          return;
+        }
       }
       this.set("error", "Data se pořád mění na jiném zařízení, zkus to za chvíli.");
     } catch (e) {

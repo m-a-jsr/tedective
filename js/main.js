@@ -1,6 +1,7 @@
 // App start and hash router.
 
 import { DEV, generatedPuzzle, obtainContent, parseContent } from "./data/content.js";
+import * as photos from "./data/photos.js";
 import * as store from "./data/store.js";
 import { Sync } from "./data/sync.js";
 import { resolveConflicts } from "./ui/conflicts.js";
@@ -17,6 +18,7 @@ import { renderStats } from "./ui/stats.js";
 import { renderCollection, renderNumbers, seenQuotes } from "./ui/collection.js";
 import { renderGame } from "./ui/game.js";
 import { renderGenerator } from "./ui/generator.js";
+import { renderHelp } from "./ui/help.js";
 import { renderHome } from "./ui/home.js";
 import { renderSettings } from "./ui/settings.js";
 import { renderSetup } from "./ui/setup.js";
@@ -80,6 +82,8 @@ const app = {
   },
   get xp() { return this.history.reduce((n, e) => n + (e.xp ?? 0), 0); },
   get level() { return levelOf(this.xp); },
+  photos: new Map(),     // name -> picture shown: an own photo where chosen (photo/<name>), else the default one
+  async loadPhotos() { this.photos = await photos.effective(this.content.photos); },
   look: {},              // chosen look of this profile (look/<profile>)
   async loadLook() {
     this.look = (await store.get(`look/${this.profile}`)) ?? {};
@@ -227,6 +231,7 @@ function route(keepRemote = false) {
   else if (location.hash === "#/vzhled") renderAppearance(root, app);
   else if (location.hash.startsWith("#/vyzvy")) renderChallenges(root, app);
   else if (location.hash === "#/cisla") renderNumbers(root, app);
+  else if (location.hash === "#/vysvetlivky") renderHelp(root);
   else renderHome(root, app);
   window.scrollTo(0, 0);
 }
@@ -244,6 +249,7 @@ async function start() {
       await app.loadGenerated();
       await app.loadHistory();
       await app.loadLook();
+      await app.loadPhotos();
       const open = location.hash.match(/^#\/hra\/([^?]+)/)?.[1];
       if (open && keys.some(k => k.endsWith(`/${open}`) && k.startsWith(`progress/${app.profile}/`))) {
         route(true);
@@ -252,6 +258,13 @@ async function start() {
       app.refreshSettings?.();
     },
   });
+  // own photos: upload waiting ones, download the ones chosen elsewhere, then show them
+  app.sync.afterSync = async token => {
+    if (await photos.syncFiles(token)) {
+      await app.loadPhotos();
+      if (document.body.dataset.screen === "menu" && location.hash !== "#/nastaveni") route();
+    }
+  };
 
   let raw;
   try {
@@ -272,7 +285,8 @@ async function start() {
   await app.loadHistory();
   await app.backfill();
   await app.loadLook();
-  window.addEventListener("hashchange", route);
+  await app.loadPhotos();
+  window.addEventListener("hashchange", () => route());   // not route(event): a truthy keepRemote would skip saving
   window.addEventListener("pagehide", () => leave?.());
   route();
 

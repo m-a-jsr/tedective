@@ -46,11 +46,24 @@ function toBase64(text) {
 export async function readJson(token, path) {
   try {
     const d = await (await call(token, path)).json();
-    return { json: JSON.parse(fromBase64(d.content)), sha: d.sha };
+    // files over 1 MB come without inline content: then read the raw file (same version, same sha)
+    const text = d.content ? fromBase64(d.content) : await readText(token, path);
+    return { json: JSON.parse(text), sha: d.sha };
   } catch (e) {
     if (e.status === 404) return { json: null, sha: null };
     throw e;
   }
+}
+
+/** A binary file's content as base64 (files up to 1 MB). */
+export async function readBase64(token, path) {
+  const d = await (await call(token, path)).json();
+  return d.content.replace(/\n/g, "");
+}
+
+/** Create a binary file from base64 content (fails with 422 if it already exists). */
+export async function writeBase64(token, path, b64, message) {
+  await call(token, path, { method: "PUT", body: JSON.stringify({ message, content: b64 }) });
 }
 
 /** Write a JSON file. `sha` is the version it replaces (null for a new file); if the file changed

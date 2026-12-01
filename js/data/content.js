@@ -17,14 +17,17 @@ export const SECTIONS = [
   { key: "finale", title: "Finále", icon: "trophy" },
 ];
 
-const SECTION_TIER = { vyuka: "intro", mastny: "veryhard", liny: "veryhard", pavouk: "hard", finale: "max" };
+/** Difficulty group of a book puzzle in words (level from the build: intro, weekend, top, final). */
+export const LEVEL_TITLE = { intro: "výuka", weekend: "těžké", top: "těžší", final: "finále" };
 
 /** A ready-to-play puzzle from a book record. */
 export function bookPuzzle(rec) {
   const grid = new Grid(rec.cols, rec.rows);
   const names = rec.cells.map(c => c.name);
+  // statements in the build's order (variant B combines four only among the last ten of them)
   const statements = new Map();
-  rec.cells.forEach((c, i) => { if (c.clue) statements.set(i, clueFromDict(c.clue)); });
+  const order = (rec.statement_order ?? rec.cells.filter(c => c.clue).map(c => c.cell)).map(l => grid.cell(l));
+  for (const i of order) statements.set(i, clueFromDict(rec.cells[i].clue));
   return {
     id: `kniha-${rec.no}`,
     no: rec.no,
@@ -33,7 +36,9 @@ export function bookPuzzle(rec) {
     section: rec.section,
     theme: THEMES[rec.theme],
     variant: rec.variant,
-    tier: SECTION_TIER[rec.section],
+    tier: rec.level,
+    level: rec.level,
+    maxK: rec.max_k,
     grid,
     names,
     ctx: { grid, names: names.map(shownName), theme: THEMES[rec.theme] },

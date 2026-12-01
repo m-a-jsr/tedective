@@ -4,22 +4,41 @@
 // Variant B: every statement is visible from the start.
 // Pick a random solution, simulate the bounded player; whenever it gets stuck, give some card a new
 // true statement that unblocks it. Finally drop every statement the puzzle can do without.
+// Difficulty (skala-obtiznosti.md) is steered only through the choice of statements: no statement
+// that settles a person on its own (except the first one), few "…, mj. X" statements, varied kinds.
 
-import { Compare, Connected, Count, Intersect, Is, Most, NamedIn, Odd, Only, cnt, group } from "./clues.js";
+import {
+  Buddy, Compare, CompareLines, Connected, ConnectedCount, Count, EachLine, Intersect, Is, LineSum, Most, NamedIn,
+  NeighConnected, Odd, Only, cnt, group,
+} from "./clues.js";
 import { initial } from "./czech.js";
 import { Grid } from "./grid.js";
 import { Player, activeStatements } from "./player.js";
 
-// Relative frequency of clue kinds; most clues are local and count-based, global ones are seasoning.
+// Relative frequency of clue kinds (split among each kind's instances, see buildPool).
 export const KIND_WEIGHTS = {
-  count_neigh: 3.0, count_row: 1.0, count_col: 1.0, count_edge: 0.3, count_corner: 0.3,
-  count_all: 0.4, count_between: 0.7, count_common: 0.8, count_role: 2.0, count_letter: 1.2,
-  named_in: 1.2, intersect: 1.5, compare_gt: 1.2, compare_eq: 0.8,
-  connected: 1.0, most: 0.7, only: 0.5, odd: 0.6, is: 0.15,
+  count_neigh: 2.0, count_row: 1.0, count_col: 1.0, count_edge: 0.4, count_corner: 0.3,
+  count_all: 0.4, count_between: 0.7, count_common: 0.8, count_role: 1.5, count_letter: 1.0,
+  count_dir: 1.2,
+  named_in: 0.8, intersect: 1.5, intersect_edge: 1.0, intersect_nn: 1.2, intersect_rev: 1.2,
+  compare_gt: 1.2, compare_eq: 0.8, cmp_lines_gt: 0.8, cmp_lines_eq: 0.6,
+  cmp_roles_gt: 0.7, cmp_roles_eq: 0.6, each_line: 0.6, line_sum: 0.7, buddy: 0.7,
+  connected: 0.8, connected_count: 0.8, most: 0.6, only: 0.5, odd: 0.6, is: 0.15,
+  neigh_connected: 0.6,
 };
 
-// max statements combined per step, preference for combination-only statements
-export const TIERS = { intro: [1, false], mid: [2, true], veryhard: [3, true], hard: [3, true], max: [3, true] };
+// Generation settings per difficulty: statements a step may combine, preference for statements that
+// only bite in combination, statements that settle someone alone (k1: allowed; k1p: max "…, mj. X"),
+// max statements of one kind (soft).
+export const TIERS = {
+  intro: { maxK: 1, prefer: false, k1: true, k1p: 99, kindCap: 99 },
+  mid: { maxK: 2, prefer: true, k1: false, k1p: 3, kindCap: 3 },
+  hard: { maxK: 3, prefer: true, k1: false, k1p: 1, kindCap: 2 },
+  // book tiers (kept for older stored puzzles)
+  veryhard: { maxK: 3, prefer: true, k1: false, k1p: 1, kindCap: 2 },
+  max: { maxK: 3, prefer: true, k1: false, k1p: 1, kindCap: 2 },
+};
+const TRIES = 80, KEEP = 8, VARIETY = 1.5;
 
 /** Seeded PRNG (mulberry32) with the helpers the generator needs. */
 export class Rng {
@@ -48,12 +67,24 @@ export class Rng {
 }
 
 /** All clue instances that are true for the given solution.
- *  `names` and `roles` (one per cell) enable clues about shared roles and initials. */
-export function buildPool(grid, sol, rng, { maxPairs = 400, names = null, roles = null, kinds = null } = {}) {
+ *  `names` and `roles` (one per cell) enable clues about shared roles and initials;
+ *  `neighConnected` adds "connected among someone's neighbours" (6x9 only). */
+export function buildPool(grid, sol, rng, { maxPairs = 400, names = null, roles = null, kinds = null, neighConnected = false } = {}) {
   const rows = [...Array(grid.rows).keys()].map(r => group("row", grid.row(r), r));
   const cols = [...Array(grid.cols).keys()].map(c => group("col", grid.col(c), c));
   const neigh = [...Array(grid.n).keys()].map(p => group("neigh", grid.neighbors[p], p));
-  const groups = [...rows, ...cols, ...neigh, group("edge", grid.edge), group("corner", grid.corners),
+  const edge = group("edge", grid.edge);
+  const dirs = [];
+  for (let p = 0; p < grid.n; p++) {
+    const [c, r] = grid.pos(p);
+    const range = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i);
+    for (const [d, cells] of [["below", range(r + 1, grid.rows).map(rr => grid.idx(c, rr))],
+      ["above", range(0, r).map(rr => grid.idx(c, rr))],
+      ["left", range(0, c).map(cc => grid.idx(cc, r))],
+      ["right", range(c + 1, grid.cols).map(cc => grid.idx(cc, r))]])
+      if (cells.length >= 2) dirs.push(group("dir", cells, p, -1, d));
+  }
+  const groups = [...rows, ...cols, ...neigh, ...dirs, edge, group("corner", grid.corners),
     group("all", [...Array(grid.n).keys()])];
   const roleGroups = [];
   for (const [attr, kind] of [[roles, "role"], [names ? names.map(initial) : null, "letter"]]) {
@@ -76,6 +107,7 @@ export function buildPool(grid, sol, rng, { maxPairs = 400, names = null, roles 
     const cm = grid.commonNeighbors(a, b);
     if (cm.length >= 2) groups.push(group("common", cm, a, b));
   }
+  const inter = (g, h) => { const hs = new Set(h.cells); return g.cells.filter(i => hs.has(i)); };
 
   const out = [];
   for (const s of [0, 1]) {
@@ -89,17 +121,34 @@ export function buildPool(grid, sol, rng, { maxPairs = 400, names = null, roles 
     for (const g of [...neigh, ...roleGroups]) {
       const c = cnt(g.cells, s, sol);
       for (const q of g.cells) if (sol[q] === s) out.push(new NamedIn(g, q, s, c));
-      if (g.kind === "neigh") {
-        for (const h of [...rows, ...cols]) {
-          const hs = new Set(h.cells);
-          const inter = g.cells.filter(i => hs.has(i));
-          if (inter.length >= 2 && inter.length < g.cells.length) out.push(new Intersect(g, h, s, c, cnt(inter, s, sol)));
-        }
+    }
+    // intersections: someone's neighbours with a line, the edge or another person's neighbours
+    for (const g of neigh) {
+      const c = cnt(g.cells, s, sol);
+      if (c < 2) continue;
+      const hs = [...rows, ...cols, edge, ...neigh.filter(h => h.a !== g.a && inter(h, g).length >= 2)];
+      for (const h of hs) {
+        const x = inter(g, h);
+        if (x.length >= 2 && x.length < g.cells.length) out.push(new Intersect(g, h, s, c, cnt(x, s, sol)));
+      }
+    }
+    // ... and the other way round: a line or the edge, split by someone's neighbourhood
+    for (const g of [...rows, ...cols, edge]) {
+      const c = cnt(g.cells, s, sol);
+      if (c < 2) continue;
+      for (const h of neigh) {
+        const x = inter(g, h);
+        if (x.length >= 2 && x.length < g.cells.length) out.push(new Intersect(g, h, s, c, cnt(x, s, sol)));
       }
     }
     for (const line of [...rows, ...cols]) {
-      const cn = new Connected(line, s);
-      if (cn.holds(sol)) out.push(cn);
+      if (new Connected(line, s).holds(sol)) {
+        out.push(new Connected(line, s));
+        const k = cnt(line.cells, s, sol);
+        if (k >= 2) out.push(new ConnectedCount(line, s, k));
+      }
+      const b = new Buddy(line, line.cells.map(i => [...grid.neighbors[i]]), s);
+      if (b.holds(sol)) out.push(b);
     }
     for (const lines of [rows, cols, roleGroups]) {
       for (const g of lines) {
@@ -111,6 +160,27 @@ export function buildPool(grid, sol, rng, { maxPairs = 400, names = null, roles 
         if (g.kind !== "role" && o.holds(sol)) out.push(o);
       }
     }
+    // comparisons and sums of lines / groups
+    const cmpBoth = (g, h) => {
+      for (const [a, b] of [[g, h], [h, g]]) {
+        const gt = new CompareLines(a, b, s, "gt");
+        if (gt.holds(sol)) out.push(gt);
+      }
+      const eq = new CompareLines(g, h, s, "eq");
+      if (eq.holds(sol)) out.push(eq);
+    };
+    for (const lines of [rows, cols, roleGroups]) {
+      for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+        const g = lines[i], h = lines[j];
+        cmpBoth(g, h);
+        if (g.kind !== "role") out.push(new LineSum(g, h, s, cnt([...g.cells, ...h.cells], s, sol)));
+      }
+    }
+    for (const r of rows) for (const c of cols) cmpBoth(r, c);
+    for (const lines of [rows, cols]) {
+      const k = Math.min(...lines.map(g => cnt(g.cells, s, sol)));
+      if (k >= 1) out.push(new EachLine(lines, s, k));
+    }
     for (const [p, q] of pairs.slice(0, maxPairs)) {
       const np = new Set(grid.neighbors[p]);
       if (grid.neighbors[q].some(i => np.has(i)) || Math.abs(p - q) <= grid.cols * 2) {
@@ -120,6 +190,18 @@ export function buildPool(grid, sol, rng, { maxPairs = 400, names = null, roles 
         }
         const eq = new Compare(p, q, neigh[p], neigh[q], s, "eq");
         if (eq.holds(sol)) out.push(eq);
+      }
+    }
+    if (neighConnected) {
+      for (const g of neigh) {
+        const adj = [];
+        for (let i = 0; i < g.cells.length; i++) for (let j = i + 1; j < g.cells.length; j++) {
+          const [xc, xr] = grid.pos(g.cells[i]), [yc, yr] = grid.pos(g.cells[j]);
+          if (Math.abs(xc - yc) + Math.abs(xr - yr) === 1) adj.push([g.cells[i], g.cells[j]]);
+        }
+        const nc = new NeighConnected(g, adj, s);
+        const c = cnt(g.cells, s, sol);
+        if (nc.holds(sol) && c >= 2 && c < g.cells.length) out.push(nc);
       }
     }
   }
@@ -134,23 +216,46 @@ export function buildPool(grid, sol, rng, { maxPairs = 400, names = null, roles 
   return pool;
 }
 
+/** Cheap check: "K1" if the clue settles people on its own and says nothing more, "K1+" if it settles
+ *  someone and carries more, else null (gen/generate.py quick_cat). */
+export function quickCat(c) {
+  if (c instanceof Is) return "K1";
+  if (c instanceof NamedIn) return "K1+";
+  if (c instanceof Count) {
+    const len = c.g.cells.length;
+    if (c.atLeast) return c.k >= len ? "K1" : null;
+    return c.k === 0 || c.k === len ? "K1" : null;
+  }
+  if (c instanceof Intersect) {
+    const x = c.inter().length, rest = c.g.cells.length - x;
+    return c.m === 0 || c.m === x || c.k - c.m === 0 || c.k - c.m === rest ? "K1+" : null;
+  }
+  if (c instanceof ConnectedCount) return 2 * c.k > c.g.cells.length ? "K1+" : null;
+  if (c instanceof LineSum) return c.k === 0 || c.k === c.g.cells.length + c.h.cells.length ? "K1" : null;
+  if (c instanceof Only) return c.k === 0 || c.k === c.g.cells.length ? "K1+" : null;
+  if (c instanceof EachLine) return c.k >= c.lines[0].cells.length ? "K1" : null;
+  return null;
+}
+
 export function score(p) {
   const avgWidth = (p.cols * p.rows - 1) / Math.max(1, p.steps.length);
-  return p.steps.length + p.levels.reduce((s, lv) => s + ({ 1: 0, 2: 2, 3: 5 })[lv], 0) - avgWidth;
+  return p.steps.length + p.levels.reduce((s, lv) => s + ({ 1: 0, 2: 2, 3: 5, 4: 9 }[lv] ?? 9), 0) - avgWidth;
 }
 
 /** One puzzle, or null when this seed does not work out.
- *  `fixed` (Map cell -> state) pins cells (rules from the cast); `kinds` limits the clue kinds. */
+ *  `fixed` (Map cell -> state) pins cells; `kinds` limits the clue kinds. */
 export function generate({ cols, rows, variant, seed, tier = "hard", names = null, roles = null, fixed = null, kinds = null }) {
   const rng = new Rng(seed);
-  const [maxK, preferCombo] = TIERS[tier];
+  const cfg = TIERS[tier];
   const grid = new Grid(cols, rows);
   const n = grid.n;
   const density = rng.uniform(0.3, 0.6);
   const sol = Array.from({ length: n }, () => (rng.random() < density ? 1 : 0));
   for (const [i, v] of fixed ?? []) sol[i] = v;
-  const pool = buildPool(grid, sol, rng, { names, roles, kinds }).filter(c => c.kind !== "is" || tier === "intro");
-  const pl = new Player(grid, pool, maxK);
+  const pool = buildPool(grid, sol, rng, { names, roles, kinds, neighConnected: cols * rows >= 54 })
+    .filter(c => c.kind !== "is" || cfg.k1);
+  const cats = pool.map(quickCat);
+  const pl = new Player(grid, pool, cfg.maxK);
   const weights = pool.map(c => c.weight);
 
   const start = rng.randrange(n);
@@ -159,6 +264,7 @@ export function generate({ cols, rows, variant, seed, tier = "hard", names = nul
   const order = [start];
   const used = new Set();
   const kindUsed = {};
+  let k1pUsed = 0;
 
   while (known.size < n) {
     const active = activeStatements(variant, statements, known);
@@ -178,21 +284,48 @@ export function generate({ cols, rows, variant, seed, tier = "hard", names = nul
     }
     if (!slots.length) return null;
     const slot = rng.choice(slots);
-    // vary the clue kinds: each use of a kind makes it less likely next time
-    const w = weights.map((wt, j) => wt / (1 + 1.5 * (kindUsed[pool[j].kind] ?? 0)));
+    const first = !statements.size && variant === "A";     // the start card's own statement opens the puzzle
+
+    const allowed = (j, strict) => {
+      const cat = cats[j];
+      if (cat === "K1" && !(first || cfg.k1)) return false;
+      if (cat === "K1+" && !first && k1pUsed >= cfg.k1p) return false;
+      const capK = pool[j].kind === "neigh_connected" ? 1 : cfg.kindCap;
+      return !(strict && (kindUsed[pool[j].kind] ?? 0) >= capK);
+    };
+    // Cheap pre-filter (monotonic): a statement that settles nothing new even together with all
+    // active ones cannot help any small combination; cells already settled by the active statements
+    // are left out. If nothing turns up, the unfiltered pass runs.
+    const unknown = [...Array(n).keys()].filter(c => !known.has(c));
+    const settled = active.length ? pl.r.forced(active.map(j => pool[j]), known, unknown) : new Map();
+    const rest = unknown.filter(c => !settled.has(c));
     const useful = [];
-    for (let t = 0; t < 80; t++) {
-      const j = rng.weighted(w);
-      if (used.has(j)) continue;
-      const [lvJ, fJ] = pl.step([...active, j], known, j);
-      if (fJ.size) {
-        useful.push([j, lvJ, fJ.size]);
-        if (useful.length >= (preferCombo ? 8 : 3)) break;
+    const tested = new Map();
+    for (const filt of rest.length ? [true, false] : [false]) {
+      for (const strict of [true, false]) {
+        // vary the clue kinds: each use of a kind makes it less likely next time
+        const w = weights.map((wt, j) => (allowed(j, strict) ? wt / (1 + VARIETY * (kindUsed[pool[j].kind] ?? 0)) : 0));
+        if (!w.some(x => x > 0)) continue;
+        const seen = new Set();
+        for (let t = 0; t < TRIES; t++) {
+          const j = rng.weighted(w);
+          if (used.has(j) || seen.has(j)) continue;
+          seen.add(j);
+          if (filt && !pl.r.forced([...active, j].map(x => pool[x]), known, rest).size) continue;
+          if (!tested.has(j)) tested.set(j, pl.step([...active, j], known, j));
+          const [lvJ, fJ] = tested.get(j);
+          if (fJ.size) {
+            useful.push([j, lvJ, fJ.size]);
+            if (useful.length >= (cfg.prefer ? KEEP : 3)) break;
+          }
+        }
+        if (useful.length) break;
       }
+      if (useful.length) break;
     }
     if (!useful.length) return null;
     let j;
-    if (preferCombo) {
+    if (cfg.prefer) {
       // prefer statements that only bite in combination, and unlock little at once
       const keyed = useful.map(u => [u, rng.random()]);
       keyed.sort((x, y) => y[0][1] - x[0][1] || x[0][2] - y[0][2] || y[1] - x[1]);
@@ -202,6 +335,7 @@ export function generate({ cols, rows, variant, seed, tier = "hard", names = nul
     }
     used.add(j);
     kindUsed[pool[j].kind] = (kindUsed[pool[j].kind] ?? 0) + 1;
+    if (cats[j] === "K1+" && !first) k1pUsed++;
     statements.set(slot, j);
   }
 

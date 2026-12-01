@@ -10,14 +10,12 @@ import { Rng, generate } from "./generate.js";
 const MAX_TRIES_PER_CANDIDATE = 25;
 
 /** Characters for one candidate, seated in Czech alphabetical order (like gen/cast.py sample_cast). */
-function pickCast(cast, params, theme, rng) {
+function pickCast(cast, params, rng) {
   const n = params.cols * params.rows;
   const exclude = new Set(params.exclude ?? []);
   const pool = params.pool?.length ? new Set(params.pool) : null;
   const must = cast.filter(c => (params.include ?? []).includes(c.name));
-  // a character bound to a book section only appears with that section's theme
-  const free = cast.filter(c => !exclude.has(c.name) && !must.includes(c) && (!pool || pool.has(c.name))
-    && (!c.section || c.section === theme.key));
+  const free = cast.filter(c => !exclude.has(c.name) && !must.includes(c) && (!pool || pool.has(c.name)));
   if (must.length > n) throw new Error(`Povinných postav je ${must.length}, ale karet jen ${n}.`);
   if (must.length + free.length < n) throw new Error(`Na ${n} karet je k dispozici jen ${must.length + free.length} postav.`);
   return [...must, ...rng.sample(free, n - must.length)].sort((a, b) => czechCompare(a.name, b.name));
@@ -33,7 +31,7 @@ function quotesFor(pick, statements, general, rng) {
 
 self.onmessage = ({ data: { params, cast, quotes } }) => {
   try {
-    const theme = themeOf(params.theme);
+    if (!themeOf(params.theme)) throw new Error("Neznámé téma.");
     const kinds = params.kinds?.length ? new Set(params.kinds) : null;
     let best = null, done = 0, tries = 0;
     for (let k = 0; done < params.candidates; k++) {
@@ -41,12 +39,11 @@ self.onmessage = ({ data: { params, cast, quotes } }) => {
       tries++;
       const seed = (params.seed + k * 7919) >>> 0;
       const rng = new Rng(seed ^ 0x9e3779b9);
-      const pick = pickCast(cast, params, theme, rng);
-      const fixed = new Map(pick.flatMap((c, i) => (c.fixed == null ? [] : [[i, c.fixed]])));
+      const pick = pickCast(cast, params, rng);
       let p = null;
       try {
         p = generate({ cols: params.cols, rows: params.rows, variant: params.variant, seed, tier: params.tier,
-          names: pick.map(c => c.name), roles: pick.map(c => c.group), fixed, kinds });
+          names: pick.map(c => c.name), roles: pick.map(c => c.group), kinds });
       } catch { p = null; }   // a rare dead end of this seed; the next one is tried
 
       self.postMessage({ progress: { done: done + (p ? 1 : 0), of: params.candidates, tries } });

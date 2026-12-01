@@ -6,7 +6,9 @@ import { chosen, celebrate } from "./look.js";
 import { printPuzzle } from "./print.js";
 import { meadow, play } from "./sound.js";
 import { Session, VERDICT } from "../game/session.js";
+import { focusCells, namedPeople } from "../logic/clues.js";
 import { words } from "../logic/czech.js";
+import * as store from "../data/store.js";
 import { askDialog, avatar, capitalize, confirmDialog, fill, formatTime, h, icon, initials, toast } from "./dom.js";
 
 /** `opts.fromBook`: opened from the list as "in progress in the book", so start picking the last card. */
@@ -68,6 +70,7 @@ export function renderGame(root, app, puzzle, opts = {}) {
         h("summary", { class: "tool", "aria-label": "Další" }, icon("dots")),
         h("div", { class: "menu panel" },
           item("Smazat značky", () => { s.clearMarks(); save(); draw(); }),
+          item("Vysvětlivky", () => app.go("#/vysvetlivky")),
           puzzle.book && fresh() && !bookMode ? item("Mám ji rozdělanou v knize", startBook) : null,
           puzzle.book && !s.solved && !bookMode ? item("Vyřešeno v knize", solvedInBook) : null,
           puzzle.code ? item("Kód hádanky", showCode) : null,
@@ -76,20 +79,31 @@ export function renderGame(root, app, puzzle, opts = {}) {
           item("Začít znovu", onReset))));
   }
 
+  // a tapped solved card with a statement: the people it talks about are highlighted
+  let focus = null;      // { from, about: Set, named: Set }
+  const setFocus = i => {
+    const c = puzzle.statements.get(i);
+    focus = !c || focus?.from === i ? null : { from: i, about: new Set(focusCells(c)), named: new Set(namedPeople(c)) };
+  };
+  store.getCfg("dimSolved").then(v => grid.classList.toggle("dim-solved", !!v));
+
   let shown = new Set(s.known.keys());   // cards already on screen as turned: no flip animation for them
   function card(i) {
     const solved = s.known.has(i);
     const state = solved ? s.known.get(i) : null;
+    const text = s.visible(i) ? puzzle.texts[i] : solved && puzzle.quotes[i] ? `„${puzzle.quotes[i]}“` : null;
     const cls = ["card", solved ? (state ? "bad" : "good") : "hidden", solved && !shown.has(i) ? "flip-in" : "",
       !solved && s.marks.get(i) === "g" ? "mark-g" : "", !solved && s.marks.get(i) === "r" ? "mark-r" : "",
       picked === i ? "picked" : "", hint?.stage === 2 && hint.cell === i ? "hint-cell" : "",
-      hint?.statementCells.includes(i) ? "hint-st" : ""].filter(Boolean).join(" ");
-    const text = s.visible(i) ? puzzle.texts[i] : solved && puzzle.quotes[i] ? `„${puzzle.quotes[i]}“` : null;
+      hint?.statementCells.includes(i) ? "hint-st" : "",
+      focus?.from === i ? "focus-from" : "", focus?.named.has(i) ? "focus-named" : focus?.about.has(i) ? "focus-about" : "",
+      // long statements get a smaller font so the card keeps its size
+      text && text.length > 75 ? "text-xl" : text && text.length > 55 ? "text-l" : ""].filter(Boolean).join(" ");
     return h("button", { class: cls, onclick: () => onCard(i), "aria-label": `${puzzle.grid.label(i)} ${puzzle.names[i]}` },
       h("span", { class: "coord" }, puzzle.grid.label(i)),
       solved && i === puzzle.star && puzzle.number != null
         ? h("span", { class: "star" }, icon("star", 14), h("span", { class: "num" }, puzzle.number)) : null,
-      avatar(puzzle.names[i], app.content.photos, puzzle.roles[i]),
+      avatar(puzzle.names[i], app.photos, puzzle.roles[i]),
       h("span", { class: "name" }, puzzle.names[i]),
       h("span", { class: "role" }, puzzle.roles[i]),       // the role stays: statements about roles need it
       solved ? h("span", { class: "verdict" }, words(theme, state).sg) : null,
@@ -120,7 +134,11 @@ export function renderGame(root, app, puzzle, opts = {}) {
       save(); draw();
       return;
     }
-    if (s.known.has(i) || s.solved) return;
+    if (s.known.has(i) || s.solved) {
+      if (s.visible(i)) { setFocus(i); draw(); }
+      return;
+    }
+    focus = null;
     if (markMode) { s.cycleMark(i); save(); draw(); return; }
     picked = i;
     sheet.replaceChildren(

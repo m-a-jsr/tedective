@@ -2,6 +2,7 @@
 // Verdicts are checked like the original game: a move must be provable from the statements
 // revealed so far (all of them together, not the bounded player of the generator).
 
+import { RECENT_K4 } from "../logic/player.js";
 import { Reasoner } from "../logic/solver.js";
 
 export const VERDICT = { OK: "ok", NOT_YET: "not-yet", WRONG: "wrong" };
@@ -128,10 +129,12 @@ export class Session {
    *  Returns { statementCells, cell } or null. */
   hint() {
     const st = this.p.statements;
+    // revealed statements in reading order (variant B: the book's order)
     const cells = this.p.variant === "B" ? [...st.keys()] : [...this.known.keys()].filter(c => st.has(c));
     const scope = new Map(cells.map(c => [c, st.get(c).scope()]));
-    for (let k = 1; k <= Math.min(3, cells.length); k++) {
-      for (const sub of combinations(cells, k)) {
+    for (let k = 1; k <= Math.min(4, cells.length); k++) {
+      // four statements together only among the ten most recent ones (like the book's solving order)
+      for (const sub of combinations(k >= 4 ? cells.slice(-RECENT_K4) : cells, k)) {
         const scopes = sub.map(c => scope.get(c));
         // statements that share no cells cannot help each other (same rule as the generator's player)
         if (k > 1 && scopes.some((s, a) => ![...s].some(i => scopes.some((t, b) => b !== a && t.has(i))))) continue;

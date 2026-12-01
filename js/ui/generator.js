@@ -12,8 +12,13 @@ const LEVELS = [["intro", "Lehká", "Každý krok vyplyne z jedné výpovědi."]
   ["hard", "Těžká", "Až tři výpovědi najednou, jako ve většině knihy."]];
 const KIND_GROUPS = [
   ["Počty v okolí, řádku, sloupci…", ["count_neigh", "count_row", "count_col", "count_edge", "count_corner", "count_all", "count_between", "count_common"]],
-  ["Počty podle skupiny", ["count_role"]], ["Počty podle písmen", ["count_letter"]], ["Jmenovitě", ["named_in"]],
-  ["Průniky", ["intersect"]], ["Porovnání", ["compare_gt", "compare_eq"]], ["Souvislá řada", ["connected"]],
+  ["Nad, pod, vlevo, vpravo", ["count_dir"]],
+  ["Počty podle skupiny", ["count_role"]], ["Počty podle písmen", ["count_letter"]], ["Jmenovitě (mj.)", ["named_in"]],
+  ["Průniky (z toho…)", ["intersect", "intersect_edge", "intersect_nn", "intersect_rev"]],
+  ["Porovnání sousedů", ["compare_gt", "compare_eq"]],
+  ["Porovnání řádků, sloupců a skupin", ["cmp_lines_gt", "cmp_lines_eq", "cmp_roles_gt", "cmp_roles_eq"]],
+  ["Součet dvou řádků/sloupců", ["line_sum"]], ["Každý řádek/sloupec", ["each_line"]],
+  ["Jeden úsek", ["connected", "connected_count", "neigh_connected"]], ["Soused stejného druhu", ["buddy"]],
   ["Nejvíc", ["most"]], ["Jen v jedné", ["only"]], ["Lichý počet", ["odd"]]];
 const ROLE = { "": "náhodně", pool: "vybraná", must: "povinná", no: "zakázaná" };
 const MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
@@ -67,7 +72,7 @@ export function renderGenerator(root, app) {
   const drawThemeHint = () => {
     const t = customTheme(st.marked, st.clear);
     themeHint.textContent = t
-      ? `Nadpis „${t.title}“ – například „jsou právě 2 ${t.marked.pl}“, „je právě 5 ${t.clear.gen}“.`
+      ? `Nadpis „${t.title}“ – například „Řádek 3: 2 ${t.marked.pl}“, „Sousedím se 2 ${t.clear.ins}“.`
       : "Dvě různá přídavná jména zakončená na -ý nebo -í (veselý, smutný, cizí…).";
   };
   drawThemeHint();
@@ -169,7 +174,7 @@ export function renderGenerator(root, app) {
       }
     };
     worker.onerror = e => { fill(progress, h("p", { class: "err" }, e.message || "Chyba generátoru.")); };
-    const cast = app.content.cast.map(({ name, group, fixed, section, quotes, alwaysQuote }) => ({ name, group, fixed, section, quotes, alwaysQuote }));
+    const cast = app.content.cast.map(({ name, group, quotes, alwaysQuote }) => ({ name, group, quotes, alwaysQuote }));
     worker.postMessage({ params: p, cast, quotes: app.content.quotes });
   }
 

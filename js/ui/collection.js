@@ -32,7 +32,8 @@ function bar(who, title) {
 }
 
 export function renderCollection(root, app) {
-  const { cast, quotes, photos } = app.content;
+  const { cast, quotes } = app.content;
+  const photos = app.photos;
   const { byName, general } = seenQuotes(app);
   const withOwn = cast.filter(c => c.quotes.length).sort((a, b) => czechCompare(a.name, b.name));
   const total = withOwn.reduce((n, c) => n + c.quotes.length, 0);

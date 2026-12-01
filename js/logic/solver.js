@@ -26,7 +26,7 @@ class Problem {
     });
     this.byCell = Array.from({ length: n }, () => []);
     this.prims.forEach((p, j) => {
-      const cells = p.t === "cmp" ? [...p.a, ...p.b] : p.cells;
+      const cells = p.t === "cmp" ? [...p.a, ...p.b] : p.t === "buddy" ? [...p.cells, ...p.nbrs.flat()] : p.cells;
       for (const i of new Set(cells)) this.byCell[i].push(j);
     });
     // branch on the most constrained cells first
@@ -151,6 +151,32 @@ class Problem {
         }
         return true;
       }
+      case "buddy": {
+        // at least one s-cell in the line
+        let any = false, open = -1, nOpen = 0;
+        for (const i of p.cells) { if (val[i] === p.s) any = true; else if (val[i] === -1) { nOpen++; open = i; } }
+        if (!any) {
+          if (nOpen === 0) return false;
+          if (nOpen === 1 && !set(open, p.s)) return false;
+        }
+        // every s-cell of the line has an s-neighbour
+        for (let j = 0; j < p.cells.length; j++) {
+          if (val[p.cells[j]] !== p.s) continue;
+          let ok = false, free = -1, nFree = 0;
+          for (const x of p.nbrs[j]) {
+            if (val[x] === p.s) { ok = true; break; }
+            if (val[x] === -1) { nFree++; free = x; }
+          }
+          if (ok) continue;
+          if (nFree === 0) return false;
+          if (nFree === 1 && !set(free, p.s)) return false;
+        }
+        return true;
+      }
+      case "test": {
+        for (const i of p.cells) if (val[i] === -1) return true;
+        return p.ok(val);
+      }
     }
     throw new Error(p.t);
   }
@@ -233,8 +259,10 @@ export class Encoder {
 }
 
 export class Reasoner {
-  constructor(grid) {
+  /** `sat`: always use the SAT solver (tests). */
+  constructor(grid, { sat = false } = {}) {
     this.n = grid.n;
+    this.forceSat = sat;
     this.sat = null;                // created on the first fallback
     this.lits = new WeakMap();      // clue -> enable literal (encoded on first use)
     this.calls = 0;
@@ -255,7 +283,7 @@ export class Reasoner {
   /** A solve function (fixed cells -> solution | null) for the active clues: search first, SAT if it gives up. */
   solver(active) {
     const pr = new Problem(this.n, active.flatMap(c => c.prims()));
-    let useSat = false;
+    let useSat = this.forceSat;
     return fixed => {
       this.calls++;
       if (!useSat) {

@@ -56,6 +56,10 @@ export function renderSettings(root, app) {
   drawProfiles();
   app.refreshSettings = () => { if (document.body.contains(profiles)) drawProfiles(); };
 
+  // per device: solved cards less prominent (they stay: statements about names and groups need them)
+  const dimBox = h("input", { type: "checkbox", onchange: e => store.setCfg("dimSolved", e.target.checked) });
+  store.getCfg("dimSolved").then(v => { dimBox.checked = !!v; });
+
   const sync = h("section", { class: "panel" });
   const drawSync = async () => {
     const token = await store.getCfg("token");
@@ -96,6 +100,8 @@ export function renderSettings(root, app) {
       sync,
       h("section", { class: "panel" },
         h("h2", {}, "Hádanky"),
+        h("label", { class: "opt check" },
+          dimBox, h("span", {}, "Ztlumit vyřešené karty", h("small", {}, "zůstanou čitelné, jen méně výrazné"))),
         h("button", { class: "danger", onclick: resetAll }, "Resetovat všechny hádanky")),
       h("p", { class: "note" }, `Verze dat ${app.content.version}`)));
 }

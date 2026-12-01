@@ -1,6 +1,6 @@
 // Home screen: the book's puzzles by section, with their state, and a jump by number.
 
-import { SECTIONS } from "../data/content.js";
+import { LEVEL_TITLE, SECTIONS } from "../data/content.js";
 import { Session } from "../game/session.js";
 import { askDialog, fill, h, icon, toast } from "./dom.js";
 import { FEATURES } from "../features.js";
@@ -76,9 +76,14 @@ export function renderHome(root, app) {
   const sections = SECTIONS.map(sec => {
     const items = app.content.puzzles.filter(p => p.section === sec.key);
     const solved = items.filter(p => app.progress[p.id]?.solvedAt).length;
+    // a section with two difficulty groups (weekend, top) shows them as two lists
+    const levels = [...new Set(items.map(p => p.level))];
+    const lists = levels.length > 1
+      ? levels.map(lv => [h("h3", { class: "level" }, LEVEL_TITLE[lv] ?? lv),
+        h("ul", { class: "puzzles" }, items.filter(p => p.level === lv).map(p => puzzleRow(p, app, onPick)))])
+      : h("ul", { class: "puzzles" }, items.map(p => puzzleRow(p, app, onPick)));
     return h("section", { class: "panel section" },
-      h("h2", {}, icon(sec.icon), sec.title, h("span", { class: "count" }, `${solved}/${items.length}`)),
-      h("ul", { class: "puzzles" }, items.map(p => puzzleRow(p, app, onPick))));
+      h("h2", {}, icon(sec.icon), sec.title, h("span", { class: "count" }, `${solved}/${items.length}`)), lists);
   });
 
   const mine = app.generated;
@@ -111,6 +116,7 @@ export function renderHome(root, app) {
         h("a", { class: "button", href: "#/vyzvy" }, icon(app.level.level >= CHALLENGES_FROM ? "trophy" : "lock"), "Výzvy"),
         h("a", { class: "button", href: "#/vzhled" }, icon("palette"), "Vzhled"),
         h("a", { class: "button", href: "#/statistiky" }, icon("chart"), "Statistiky"),
+        h("a", { class: "button", href: "#/vysvetlivky" }, icon("bulb"), "Vysvětlivky"),
         newsButton(app)),
       sections, own), bookBar);
   document.body.classList.remove("selecting");

@@ -38,7 +38,7 @@ export function buildDaily(app, key, onProgress = () => {}) {
       if (data.error) reject(new Error(data.error)); else resolve(data.result);
     };
     worker.onerror = e => { worker.terminate(); reject(new Error(e.message || "Chyba generátoru.")); };
-    const cast = app.content.cast.map(({ name, group, fixed, section, quotes, alwaysQuote }) => ({ name, group, fixed, section, quotes, alwaysQuote }));
+    const cast = app.content.cast.map(({ name, group, quotes, alwaysQuote }) => ({ name, group, quotes, alwaysQuote }));
     worker.postMessage({ params: dailyParams(key), cast, quotes: app.content.quotes });
   });
 }

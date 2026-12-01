@@ -12,6 +12,9 @@ function* combinations(arr, k, start = 0, acc = []) {
   }
 }
 
+// Four (or more) statements are combined only among the most recently revealed ones (gen/generate.py).
+export const RECENT_K4 = 10;
+
 export class Player {
   /** `pool` is an array of clues; statements refer to them by index. */
   constructor(grid, pool, maxK) {
@@ -20,9 +23,14 @@ export class Player {
     this.r = new Reasoner(grid);
     this.scope = pool.map(c => c.scope());
     this.maxK = maxK;
+    this.cache = new Map();
   }
 
   *subsets(active, k, must) {
+    if (k >= 4 && active.length > RECENT_K4) {
+      const recent = active.slice(-RECENT_K4);
+      active = must == null || recent.includes(must) ? recent : [...active.slice(-(RECENT_K4 - 1)), must];
+    }
     if (must == null) { yield* combinations(active, k); return; }
     for (const rest of combinations(active.filter(j => j !== must), k - 1)) yield [must, ...rest];
   }
@@ -35,14 +43,22 @@ export class Player {
       const scopes = sub.map(j => this.scope[j]);
       // statements that share no cells cannot help each other
       if (k > 1 && scopes.some((s, a) => ![...s].some(i => scopes.some((t, b) => b !== a && t.has(i))))) continue;
-      const cells = [];
-      const seen = new Set();
-      for (const s of scopes) for (const i of s)
-        if (!seen.has(i) && !known.has(i) && i !== hold && !out.has(i)) { seen.add(i); cells.push(i); }
-      if (cells.length) {
-        cells.sort((a, b) => a - b);
-        for (const [i, v] of this.r.forced(sub.map(j => this.pool[j]), known, cells)) out.set(i, v);
+      const union = new Set();
+      for (const s of scopes) for (const i of s) union.add(i);
+      let open = false;
+      for (const i of union) if (!known.has(i) && i !== hold && !out.has(i)) { open = true; break; }
+      if (!open) continue;
+      // what a set of statements settles depends only on the known cells inside their scope
+      const cells = [...union].filter(i => !known.has(i)).sort((a, b) => a - b);
+      const key = [...sub].sort((a, b) => a - b).join(",") + "|" +
+        [...union].filter(i => known.has(i)).sort((a, b) => a - b).map(i => `${i}:${known.get(i)}`).join(",");
+      let res = this.cache.get(key);
+      if (!res) {
+        if (this.cache.size > 200000) this.cache.clear();
+        res = this.r.forced(sub.map(j => this.pool[j]), known, cells);
+        this.cache.set(key, res);
       }
+      for (const [i, v] of res) if (i !== hold && !out.has(i)) out.set(i, v);
     }
     return out;
   }
