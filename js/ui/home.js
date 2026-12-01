@@ -9,7 +9,6 @@ import { CHALLENGES_FROM } from "../game/progression.js";
 import { generatorUnlocked } from "./generator.js";
 import { unreadCount } from "./news.js";
 import { levelBadge } from "./stats.js";
-import { SYNC_TEXT } from "./settings.js";
 
 export function renderHome(root, app) {
   const jump = h("input", { type: "number", min: 1, max: app.content.puzzles.length, placeholder: "č.", inputmode: "numeric",
@@ -92,34 +91,67 @@ export function renderHome(root, app) {
       h("span", { class: "count" }, `${mine.filter(p => app.progress[p.id]?.solvedAt).length}/${mine.length}`)),
     h("ul", { class: "puzzles" }, mine.map(p => puzzleRow(p, app, onPick)))) : null;
 
+  // two views: Menu (the app's sections as footprints) and Hádanky (the puzzle lists); the device remembers which
+  const view = homeView();
+  const unlocked = generatorUnlocked(app).open;
+  const daily = FEATURES.daily ? h("button", { class: "button daily-btn", onclick: async e => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try { await app.openDaily(pr => { btn.textContent = `Sestavuji… ${pr.done}/${pr.of}`; }); }
+    catch (err) { toast(err.message, "bad"); btn.disabled = false; }
+  } }, icon("star"), `Denní hádanka${dailyStreak(app) ? ` · ${dailyStreak(app)} dní v řadě` : ""}`) : null;
+  // footprints from the bottom up: the first item is the lowest step
+  const STEPS = [
+    ["#/cisla", "Čísla", "star", false],
+    ["#/vysvetlivky", "Vysvětlivky", "help", false],
+    ["#/nova", "Nová hádanka", "plus", !unlocked],
+    ["#/postavy", "Postavy a hlášky", "users", !unlocked],
+    ["#/sbirka", "Sbírka", "cards", false],
+    ["#/statistiky", "Statistiky", "chart", false],
+    ["#/vyzvy", "Výzvy", "trophy", app.level.level < CHALLENGES_FROM],
+    ["#/vzhled", "Vzhled", "palette", false],
+  ];
+  const menu = h("nav", { class: "steps", "aria-label": "Menu" },
+    [...STEPS].reverse().map(([href, label, ic, locked], j) => {
+      const i = STEPS.length - 1 - j;          // step number from the bottom
+      const left = i % 2 === 0;
+      return h("a", { class: `step ${left ? "left" : "right"}${locked ? " locked" : ""}`, href,
+        style: `--i:${i}` }, footprint(left), h("span", { class: "label" }, icon(locked ? "lock" : ic, 18), h("span", { class: "text" }, label)));
+    }));
+  const list = [
+    h("div", { class: "jump panel" }, jump, h("button", { class: "primary", onclick: go }, "Hrát")),
+    daily, sections, own,
+  ];
+
   root.replaceChildren(
     h("header", { class: "bar home-bar" },
-      h("h1", {}, "Tedective", h("small", { class: "who" }, app.profiles[app.profile]?.name)),
-      levelBadge(app),
-      h("div", { class: "jump" }, jump, h("button", { onclick: go }, "Hrát")),
-      h("button", { class: "book-btn", title: "Označit hádanky z knihy", "aria-label": "Označit hádanky z knihy",
-        onclick: () => toggleSelect(!selecting()) }, icon("book")),
-      syncBadge(app),
-      h("a", { class: "back", href: "#/nastaveni", "aria-label": "Nastavení" }, icon("gear"))),
-    h("main", { class: "home" },
-      h("nav", { class: "home-nav" },
-        FEATURES.daily ? h("button", { class: "button", onclick: async e => {
-          const btn = e.currentTarget;
-          btn.disabled = true;
-          try { await app.openDaily(pr => { btn.textContent = `Sestavuji… ${pr.done}/${pr.of}`; }); }
-          catch (err) { toast(err.message, "bad"); btn.disabled = false; }
-        } }, icon("star"), `Denní hádanka${dailyStreak(app) ? ` · ${dailyStreak(app)} dní v řadě` : ""}`) : null,
-        h("a", { class: "button", href: "#/nova" }, icon(generatorUnlocked(app).open ? "plus" : "lock"), "Nová hádanka"),
-        h("a", { class: "button", href: "#/postavy" }, icon(generatorUnlocked(app).open ? "users" : "lock"), "Postavy a hlášky"),
-        h("a", { class: "button", href: "#/sbirka" }, icon("cards"), "Sbírka"),
-        h("a", { class: "button", href: "#/cisla" }, icon("star"), "Čísla"),
-        h("a", { class: "button", href: "#/vyzvy" }, icon(app.level.level >= CHALLENGES_FROM ? "trophy" : "lock"), "Výzvy"),
-        h("a", { class: "button", href: "#/vzhled" }, icon("palette"), "Vzhled"),
-        h("a", { class: "button", href: "#/statistiky" }, icon("chart"), "Statistiky"),
-        h("a", { class: "button", href: "#/vysvetlivky" }, icon("bulb"), "Vysvětlivky"),
-        newsButton(app)),
-      sections, own), bookBar);
+      h("div", { class: "who-lv" }, h("span", { class: "who" }, app.profiles[app.profile]?.name), levelBadge(app)),
+      h("div", { class: "view-switch", role: "tablist" },
+        ["menu", "hadanky"].map(v => h("button", { role: "tab", class: v === view ? "on" : "", "aria-selected": String(v === view),
+          onclick: () => { setHomeView(v); renderHome(root, app); } }, v === "menu" ? "Menu" : "Hádanky"))),
+      h("div", { class: "bar-icons" },
+        view === "hadanky" ? h("button", { class: "book-btn", title: "Označit hádanky z knihy", "aria-label": "Označit hádanky z knihy",
+          onclick: () => toggleSelect(!selecting()) }, icon("book")) : null,
+        newsBell(app),
+        h("a", { class: "back", href: "#/nastaveni", "aria-label": "Nastavení" }, icon("gear")))),
+    h("main", { class: `home ${view}` }, view === "menu" ? menu : list),
+    bookBar);
   document.body.classList.remove("selecting");
+}
+
+const VIEW_KEY = "tedective-home-view";
+/** Menu at the very first start, then whatever was chosen last on this device. */
+function homeView() {
+  try { return localStorage.getItem(VIEW_KEY) === "hadanky" ? "hadanky" : "menu"; } catch { return "menu"; }
+}
+function setHomeView(v) { try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode: not remembered */ } }
+
+/** A shoe print (forefoot and heel); the right foot is the mirror image of the left one. */
+function footprint(left) {
+  const shape = '<path d="M46 4C76 2 92 24 90 52C88 74 78 86 72 98L32 98C24 86 12 70 12 48C12 22 24 6 46 4Z"/>' +
+    '<path d="M32 106H70C74 120 68 138 51 138C34 138 28 120 32 106Z"/>';
+  return h("span", { class: "print", html: `<svg viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true"` +
+    `${left ? "" : ' style="transform:scaleX(-1)"'}>${shape}</svg>` });
 }
 
 function puzzleRow(p, app, onPick) {
@@ -136,30 +168,11 @@ function puzzleRow(p, app, onPick) {
       state));
 }
 
-const SYNC_ICON = { syncing: "cloud", ok: "cloudCheck", offline: "cloudOff", conflict: "alert", error: "alert" };
-
-/** Sync state in the bar (hidden when not connected); a tap syncs now. */
-function syncBadge(app) {
-  const el = h("button", { class: "sync-badge", onclick: () => app.sync.run() });
-  const draw = status => {
-    if (drawn && !el.isConnected) return stop();
-    drawn = true;
-    el.hidden = status === "off";
-    el.dataset.status = status;
-    el.title = SYNC_TEXT[status] + (app.sync.message ? ` – ${app.sync.message}` : "");
-    el.setAttribute("aria-label", el.title);
-    fill(el, icon(SYNC_ICON[status] ?? "cloud"));
-  };
-  let drawn = false;
-  const stop = app.sync.onStatus(draw);
-  draw(app.sync.status);
-  return el;
-}
-
-/** "Novinky" with the number of unread items (counted after the screen is drawn). */
-function newsButton(app) {
+/** Bell for "Novinky" in the bar, with the number of unread items (counted after the screen is drawn). */
+function newsBell(app) {
   const count = h("span", { class: "news-count", hidden: true });
-  const el = h("a", { class: "button news-btn", href: "#/novinky" }, icon("bell"), "Novinky", count);
-  unreadCount(app).then(n => { count.hidden = !n; count.textContent = n; }).catch(() => {});
+  const el = h("a", { class: "news-bell", href: "#/novinky", "aria-label": "Novinky", title: "Novinky" }, icon("bell"), count);
+  unreadCount(app).then(n => { count.hidden = !n; count.textContent = n; el.setAttribute("aria-label", n ? `Novinky, ${n} nových` : "Novinky"); })
+    .catch(() => {});
   return el;
 }

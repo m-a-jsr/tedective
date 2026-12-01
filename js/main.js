@@ -1,6 +1,7 @@
 // App start and hash router.
 
 import { DEV, generatedPuzzle, obtainContent, parseContent } from "./data/content.js";
+import * as castdata from "./data/castdata.js";
 import * as photos from "./data/photos.js";
 import * as store from "./data/store.js";
 import { Sync } from "./data/sync.js";
@@ -82,6 +83,11 @@ const app = {
   },
   get xp() { return this.history.reduce((n, e) => n + (e.xp ?? 0), 0); },
   get level() { return levelOf(this.xp); },
+  castData: { own: [], edits: new Map(), ownQuotes: [], hidden: new Set() },   // own characters and quotes (castdata.js)
+  async loadCastData() { this.castData = await castdata.load(); },
+  /** Characters and general quotes for new generated puzzles (originals with changes, plus own ones). */
+  fullCast() { return castdata.effectiveCast(this.content.cast, this.castData); },
+  fullQuotes() { return castdata.effectiveQuotes(this.content.quotes, this.castData); },
   photos: new Map(),     // name -> picture shown: an own photo where chosen (photo/<name>), else the default one
   async loadPhotos() { this.photos = await photos.effective(this.content.photos); },
   look: {},              // chosen look of this profile (look/<profile>)
@@ -258,6 +264,7 @@ async function start() {
       await app.loadHistory();
       await app.loadLook();
       await app.loadPhotos();
+      await app.loadCastData();
       const open = location.hash.match(/^#\/hra\/([^?]+)/)?.[1];
       if (open && keys.some(k => k.endsWith(`/${open}`) && k.startsWith(`progress/${app.profile}/`))) {
         route(true);
@@ -294,6 +301,7 @@ async function start() {
   await app.backfill();
   await app.loadLook();
   await app.loadPhotos();
+  await app.loadCastData();
   window.addEventListener("hashchange", () => route());   // not route(event): a truthy keepRemote would skip saving
   window.addEventListener("pagehide", () => leave?.());
   route();

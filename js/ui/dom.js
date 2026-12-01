@@ -44,6 +44,10 @@ const PATHS = {
   users: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7.5M22 21v-1a6 6 0 0 0-4-5.6",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5",
   gear: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1",
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6M12 16.8h.01",
+  list: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
+  steps: "M7 3c1.7 0 2.5 2 2.5 4.5S8.7 12 7 12s-2.5-2-2.5-4.5S5.3 3 7 3zM5 14.5h4M17 9c1.7 0 2.5 2 2.5 4.5S18.7 18 17 18s-2.5-2-2.5-4.5S15.3 9 17 9zM15 20.5h4",
+  chevron: "M9 6l6 6-6 6",
 };
 
 export function icon(name, size = 20) {
@@ -120,9 +124,9 @@ export function askDialog(title, text, options) {
 }
 
 /** Dialog asking for a short text; resolves to the trimmed text, or null when cancelled. */
-export function promptDialog(title, label, value = "", ok = "Uložit") {
+export function promptDialog(title, label, value = "", ok = "Uložit", maxLength = 30) {
   return new Promise(resolve => {
-    const input = h("input", { "aria-label": label, value, maxlength: 30, autocomplete: "off" });
+    const input = h("input", { "aria-label": label, value, maxlength: maxLength, autocomplete: "off" });
     const dlg = h("dialog", { class: "panel dialog" },
       h("h2", {}, title),
       h("form", { onsubmit: e => { e.preventDefault(); if (input.value.trim()) close(input.value.trim()); } },

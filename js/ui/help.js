@@ -28,7 +28,12 @@ export function renderHelp(root) {
     h("header", { class: "bar" },
       h("a", { class: "back", href: "#/", "aria-label": "Zpět" }, icon("back")),
       h("h1", {}, "Vysvětlivky")),
-    h("main", { class: "help" },
+    h("main", { class: "help" }, helpBody()));
+}
+
+/** The explanations themselves (the screen above, and the panel over a game). */
+export function helpBody() {
+  return [
       h("section", { class: "panel" },
         h("dl", { class: "terms" }, TERMS.flatMap(([t, d]) => [h("dt", {}, t), h("dd", {}, d)]))),
       h("section", { class: "panel" },
@@ -38,5 +43,6 @@ export function renderHelp(root) {
         h("h2", {}, "Finále"),
         h("p", {}, "Výpovědi jsou česky, anglicky, španělsky a kódem. Kód je anglický text: každé písmeno je jeho pořadí " +
           "v anglické abecedě (A = 1, … Z = 26), písmena slova spojuje pomlčka, slova odděluje lomítko, čísla zůstávají " +
-          "číslicemi se značkou # (#2 = 2) a políčko zůstává v závorce."))));
+          "číslicemi se značkou # (#2 = 2) a políčko zůstává v závorce.")),
+  ];
 }

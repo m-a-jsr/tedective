@@ -81,7 +81,7 @@ export function renderGenerator(root, app) {
     onchange: e => { st.candidates = Math.max(1, Math.min(40, parseInt(e.target.value, 10) || 1)); } });
 
   // characters: random / preferred pool / required / excluded
-  const castRows = [...app.content.cast].sort((a, b) => czechCompare(a.name, b.name)).map(c => {
+  const castRows = [...app.fullCast()].sort((a, b) => czechCompare(a.name, b.name)).map(c => {
     const sel = h("select", { "aria-label": c.name, onchange: e => { if (e.target.value) st.roles[c.name] = e.target.value; else delete st.roles[c.name]; } },
       Object.entries(ROLE).map(([v, label]) => h("option", { value: v }, label)));
     return { c, sel, el: h("li", {}, h("span", {}, c.name, h("small", {}, ` ${c.group}`)), sel) };
@@ -174,8 +174,8 @@ export function renderGenerator(root, app) {
       }
     };
     worker.onerror = e => { fill(progress, h("p", { class: "err" }, e.message || "Chyba generátoru.")); };
-    const cast = app.content.cast.map(({ name, group, quotes, alwaysQuote }) => ({ name, group, quotes, alwaysQuote }));
-    worker.postMessage({ params: p, cast, quotes: app.content.quotes });
+    const cast = app.fullCast().map(({ name, group, quotes, alwaysQuote }) => ({ name, group, quotes, alwaysQuote }));
+    worker.postMessage({ params: p, cast, quotes: app.fullQuotes() });
   }
 
   root.replaceChildren(header, form);

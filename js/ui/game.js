@@ -6,6 +6,7 @@ import { chosen, celebrate } from "./look.js";
 import { printPuzzle } from "./print.js";
 import { meadow, play } from "./sound.js";
 import { Session, VERDICT } from "../game/session.js";
+import { helpBody } from "./help.js";
 import { focusCells, namedPeople } from "../logic/clues.js";
 import { words } from "../logic/czech.js";
 import * as store from "../data/store.js";
@@ -39,6 +40,10 @@ export function renderGame(root, app, puzzle, opts = {}) {
   const sheet = h("div", { class: "sheet", hidden: true });
   const summary = h("div", { class: "summary panel", hidden: true });
   // pause cover; its picture becomes selectable in the Vzhled step
+  const helpPanel = h("div", { class: "help-panel", hidden: true, role: "dialog", "aria-label": "Vysvětlivky" },
+    h("div", { class: "help-head" }, h("h2", {}, "Vysvětlivky"),
+      h("button", { class: "primary", onclick: () => showHelp(false) }, icon("play"), "Zpět do hry")),
+    h("div", { class: "help" }, helpBody()));
   const cover = h("div", { class: "pause-cover", hidden: true },
     h("div", { class: "panel" }, h("p", {}, "Pauza"), h("button", { class: "primary", onclick: () => setPaused(false) }, icon("play"), "Pokračovat")));
 
@@ -46,9 +51,18 @@ export function renderGame(root, app, puzzle, opts = {}) {
     h("header", { class: "bar" },
       h("a", { class: "back", href: "#/", "aria-label": "Zpět na seznam" }, icon("back")),
       h("h1", {}, puzzle.title, h("small", {}, theme.title)),
-      mistakes),
+      mistakes,
+      h("button", { class: "help-btn", "aria-label": "Vysvětlivky", title: "Vysvětlivky", onclick: () => showHelp(true) }, icon("help", 22))),
     h("main", { class: "game" }, tools, banner, h("div", { class: "grid-wrap" }, grid), summary),
-    sheet, cover);
+    sheet, cover, helpPanel);
+
+  // explanations over the game; the game pauses while they are open
+  function showHelp(on) {
+    helpPanel.hidden = !on;
+    if (s.solved) return;
+    if (on) { closeSheet(); s.pause(); } else s.resume();
+    save();
+  }
 
   function setPaused(on) {
     if (on) { closeSheet(); s.pause(); } else s.resume();
@@ -70,7 +84,6 @@ export function renderGame(root, app, puzzle, opts = {}) {
         h("summary", { class: "tool", "aria-label": "Další" }, icon("dots")),
         h("div", { class: "menu panel" },
           item("Smazat značky", () => { s.clearMarks(); save(); draw(); }),
-          item("Vysvětlivky", () => app.go("#/vysvetlivky")),
           puzzle.book && fresh() && !bookMode ? item("Mám ji rozdělanou v knize", startBook) : null,
           puzzle.book && !s.solved && !bookMode ? item("Vyřešeno v knize", solvedInBook) : null,
           puzzle.code ? item("Kód hádanky", showCode) : null,
