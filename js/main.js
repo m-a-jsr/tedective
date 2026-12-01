@@ -163,7 +163,15 @@ const app = {
   },
   async loadProgress() {
     this.progress = {};
-    for (const [key, value] of await store.entries(`progress/${this.profile}/`)) this.progress[key.split("/").pop()] = value;
+    const byId = new Map(this.allPuzzles().map(p => [p.id, p]));
+    for (const [key, value] of await store.entries(`progress/${this.profile}/`)) {
+      const id = key.split("/").pop();
+      // progress saved for an older version of a book puzzle (the book was rebuilt): its cards no longer
+      // match this puzzle's solution, so it starts fresh instead of showing someone else's state
+      const p = byId.get(id);
+      if (p && (value.known ?? []).some(([c, v]) => p.sol[c] !== v)) continue;
+      this.progress[id] = value;
+    }
   },
   async loadProfiles() {
     this.profiles = Object.fromEntries((await store.entries("profiles/")).map(([k, v]) => [k.split("/").pop(), v]));

@@ -124,7 +124,8 @@ export function renderHome(root, app) {
 
 function puzzleRow(p, app, onPick) {
   const pr = app.progress[p.id];
-  let state = h("span", { class: "pill" }, "nové");
+  // "nové" only on the player's own generated puzzles; untouched book puzzles carry no label
+  let state = p.book ? null : h("span", { class: "pill" }, "nové");
   if (pr?.solvedAt) state = h("span", { class: "pill done" }, icon("check", 14),
     pr.solvedInBook ? "v knize" : pr.mistakes ? `chyby ${pr.mistakes}` : "bez chyby");
   else if (pr?.known?.length > 1) state = h("span", { class: "pill doing" }, `${pr.known.length}/${p.grid.n}`);
