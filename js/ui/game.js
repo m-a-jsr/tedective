@@ -10,7 +10,7 @@ import { helpBody } from "./help.js";
 import { focusCells, namedPeople } from "../logic/clues.js";
 import { words } from "../logic/czech.js";
 import * as store from "../data/store.js";
-import { askDialog, avatar, capitalize, confirmDialog, fill, formatTime, h, icon, initials, toast } from "./dom.js";
+import { askDialog, avatar, capitalize, confirmDialog, faceUp, fill, formatTime, h, icon, initials, placeNames, toast } from "./dom.js";
 
 /** `opts.fromBook`: opened from the list as "in progress in the book", so start picking the last card. */
 export function renderGame(root, app, puzzle, opts = {}) {
@@ -127,27 +127,19 @@ export function renderGame(root, app, puzzle, opts = {}) {
       lengthClass(text)].filter(Boolean).join(" ");
     const label = `${puzzle.grid.label(i)} ${puzzle.names[i]}${solved ? `, ${words(theme, state).sg}` : ""}`;
     if (solved) return h("button", { class: cls, onclick: () => onCard(i), "aria-label": label },
-      ...faceUp(i, state, text, s.visible(i) ? "statement" : "quote"));
+      ...face(i, state, text, s.visible(i) ? "statement" : "quote"));
+    if (text) return h("button", { class: `${cls} barred`, onclick: () => onCard(i), "aria-label": label },
+      ...faceUp({ coord: puzzle.grid.label(i), name: puzzle.names[i], role: puzzle.roles[i], marked: null, text }));
     return h("button", { class: cls, onclick: () => onCard(i), "aria-label": label },
       h("span", { class: "coord" }, puzzle.grid.label(i)),
       h("span", { class: "head" }, avatar(puzzle.names[i], app.photos, puzzle.roles[i]),
         h("span", { class: "name" }, puzzle.names[i])),
-      h("span", { class: "sub" }, h("span", { class: "role" }, puzzle.roles[i])),   // the role stays: statements about roles need it
-      text ? h("span", { class: "text statement" }, text) : null);
+      h("span", { class: "sub" }, h("span", { class: "role" }, puzzle.roles[i])));   // the role stays: statements about roles need it
   }
 
-  /** A turned card (variant "jen značka"): the verdict only as its colour and the book's ■ / ○,
-   *  the name on the line of the cell when it fits, the group under it, then the text. No photo. */
-  function faceUp(i, state, text, kind) {
-    return [
-      h("span", { class: "top" }, h("span", { class: "coord" }, puzzle.grid.label(i)),
-        h("span", { class: `sym ${state ? "marked" : "clear"}`, title: words(theme, state).sg }),
-        h("span", { class: "name" }, puzzle.names[i])),
-      i === puzzle.star && puzzle.number != null
-        ? h("span", { class: "star" }, icon("star", 14), h("span", { class: "num" }, puzzle.number)) : null,
-      h("span", { class: "sub" }, h("span", { class: "role" }, puzzle.roles[i])),
-      text ? h("span", { class: `text ${kind}` }, text) : null];
-  }
+  const face = (i, state, text, kind) => faceUp({ coord: puzzle.grid.label(i), name: puzzle.names[i], role: puzzle.roles[i],
+    marked: state, verdict: words(theme, state).sg, text, kind,
+    star: i === puzzle.star && puzzle.number != null ? puzzle.number : null });
 
   const lengthClass = text => text && text.length > 75 ? "text-xl" : text && text.length > 55 ? "text-l" : "";
   /** Every card gets, for the whole game, the height of the tallest card once turned over (with its statement
@@ -157,13 +149,21 @@ export function renderGame(root, app, puzzle, opts = {}) {
       style: `--cols:${puzzle.grid.cols};position:absolute;visibility:hidden;pointer-events:none;width:${grid.clientWidth}px;grid-auto-rows:auto` });
     for (let i = 0; i < puzzle.grid.n; i++) {
       const text = puzzle.statements.has(i) ? puzzle.texts[i] : puzzle.quotes[i] ? `„${puzzle.quotes[i]}“` : null;
-      const face = faceUp(i, false, text, "statement");
+      // the ★ number takes room in the bottom bar: the ★ card is measured with one
+      const f = face(i, false, text, "statement");
       // measured at 10 px: a long text then fits with a smaller font (fitTexts) instead of making all cards tall
-      if (text) Object.assign(face[3], { className: "text overflow", style: "font-size:10px" });
-      probe.append(h("div", { class: ["card compact good", lengthClass(text)].join(" ") }, ...face));
+      if (text) Object.assign(f[1], { className: "text overflow", style: "font-size:10px" });
+      probe.append(h("div", { class: ["card compact good", lengthClass(text)].join(" ") }, ...f));
     }
     grid.after(probe);
-    const tallest = Math.max(...[...probe.children].map(c => c.offsetHeight));
+    placeNames(probe);
+    let tallest = Math.max(...[...probe.children].map(c => c.offsetHeight));
+    // Vzhled "vlastní tvar": its width-to-height ratio, as far as the texts allow
+    const root = document.documentElement;
+    if (root.dataset.lookTvar === "vlastni") {
+      const ratio = parseFloat(getComputedStyle(root).getPropertyValue("--card-ratio")) || 1;
+      tallest = Math.max(tallest, probe.firstElementChild.offsetWidth * ratio);
+    }
     probe.remove();
     grid.style.gridAutoRows = `minmax(${Math.ceil(tallest)}px, 1fr)`;
   }
@@ -184,7 +184,9 @@ export function renderGame(root, app, puzzle, opts = {}) {
   }
   let fitWidth = 0;
   new ResizeObserver(() => {
-    if (grid.isConnected && grid.clientWidth && grid.clientWidth !== fitWidth) { fitWidth = grid.clientWidth; sizeCards(); fitTexts(); }
+    if (grid.isConnected && grid.clientWidth && grid.clientWidth !== fitWidth) {
+      fitWidth = grid.clientWidth; placeNames(grid); sizeCards(); fitTexts();
+    }
   }).observe(grid);
 
   function draw() {
@@ -201,6 +203,7 @@ export function renderGame(root, app, puzzle, opts = {}) {
     if (bookMode === "fill") banner.replaceChildren(h("p", {}, "Máš v knize vyřešené ještě jiné karty? Ťukni na ně."),
       h("button", { class: "primary", onclick: () => { bookMode = null; save(); draw(); } }, "Hrát dál"));
     grid.replaceChildren(...Array.from({ length: puzzle.grid.n }, (_, i) => card(i)));
+    placeNames(grid);
     fitTexts();
     shown = new Set(s.known.keys());
     summary.hidden = !s.solved;

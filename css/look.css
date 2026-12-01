@@ -49,6 +49,8 @@ html[data-look-tvar="zkosene"] .card { border-radius: 0; clip-path: polygon(12px
 html[data-look-tvar="okenko"] .card { border-radius: 46px 46px 8px 8px; padding-top: 22px; }
 html[data-look-tvar="polaroid"] .card { border-radius: 2px; border: 5px solid #fdfdfb; border-bottom-width: 20px; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
 html[data-look-tvar="vlastni"] .card { border-radius: var(--card-radius, 10px); aspect-ratio: 1 / var(--card-ratio, 1); }
+/* in the game the rows set the height (a turned card must not grow): there the ratio is the rows' minimum height (sizeCards) */
+html[data-look-tvar="vlastni"] .grid:not(.sample) .card { aspect-ratio: auto; }
 
 /* ---------- Animace otočení ---------- */
 html[data-look-animace="3d"] .grid { perspective: 700px; }
@@ -60,7 +62,8 @@ html[data-look-animace="stred"] .card.flip-in { animation: squeeze .35s ease-out
 html[data-look-animace="listky"] .card.flip-in::before { content: "🍃 🌸 🍃"; position: absolute; left: 0; right: 0; top: 30%;
   font-size: 14px; pointer-events: none; animation: petals 1.1s ease-in forwards; }
 @keyframes petals { from { opacity: 1; transform: translateY(0) rotate(0); letter-spacing: 0; } to { opacity: 0; transform: translateY(60px) rotate(25deg); letter-spacing: 30px; } }
-html[data-look-animace="kviti"] .card:not(.hidden)::before { content: "🌼"; position: absolute; right: 4px; bottom: 2px; font-size: 14px;
+/* half over the card's corner, so it does not cover the group in the bottom bar */
+html[data-look-animace="kviti"] .card:not(.hidden)::before { content: "🌼"; position: absolute; right: -5px; bottom: -6px; font-size: 13px; z-index: 1;
   pointer-events: none; transform-origin: bottom center; }
 html[data-look-animace="kviti"] .card.flip-in::before { animation: grow 1.2s ease-out; }
 @keyframes grow { from { transform: scale(0) translateY(6px); opacity: 0; } to { transform: scale(1); opacity: 1; } }

@@ -107,15 +107,25 @@ img.avatar { object-fit: cover; padding: 0; }
 .card.compact .verdict { font-size: 10px; }
 .card.compact .text { flex: 1 1 0; min-height: 0; overflow: hidden; margin-top: 2px; width: 100%; }
 .card.compact .text.overflow { flex-basis: auto; }
-/* a turned card: cell, ■ / ○ and the name on one line (the name drops below when it does not fit), no photo */
-.card.good, .card.bad { padding-top: 5px; }
-.card .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 4px; width: 100%; }
-.card .top .coord { position: static; font-size: 11px; }
-.card .top .name { text-align: center; }
-.card .sym { width: 9px; height: 9px; flex: none; box-sizing: border-box; }
+/* a turned card (faceUp): top bar = cell | name | ■ / ○ (mirrored), the text in the middle, bottom bar = group
+   (+ ★ number); the bars are set off by faint lines in the card's own colour. No photo, the colour is the verdict. */
+.card.good, .card.bad, .card.barred { padding: 4px 5px 4px; gap: 0; }
+.card .top { display: grid; grid-template-columns: 16px minmax(0, 1fr) 16px; align-items: center; column-gap: 3px; width: 100%;
+  padding-bottom: 3px; border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+.card .top .coord { position: static; font-size: 11px; justify-self: start; }
+.card .top .name { text-align: center; overflow-wrap: normal; word-break: normal; overflow: hidden; }
+.card .top .sym { justify-self: end; grid-column: 3; grid-row: 1; }
+.card .top.name-below .name { grid-column: 1 / -1; grid-row: 2; }
+.card .sym { width: 9px; height: 9px; box-sizing: border-box; }
 .card .sym.marked { background: currentColor; }
 .card .sym.clear { border: 1.5px solid currentColor; border-radius: 50%; }
-.card:has(.star) .top { padding-right: 34px; }
+.card .sym.none { visibility: hidden; }
+.card.good .text, .card.bad .text, .card.barred .text { display: flex; flex-direction: column; margin: 0; padding: 3px 0; }
+.card .text .inner { margin-block: auto; }
+.card .bottom { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 5px; width: 100%;
+  padding-top: 2px; border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+.card .bottom .star { position: static; font-size: 11px; }
+.card .bottom .star .num { min-width: 18px; height: 18px; }
 /* narrow cards (5 columns on a phone): no room for the photo next to the name, so a turned card shows just the name */
 .grid .card { container-type: inline-size; }
 @container (max-width: 72px) {

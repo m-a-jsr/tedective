@@ -3,7 +3,7 @@
 
 import * as store from "../data/store.js";
 import { CATEGORIES, EMBLEM_LEVEL } from "../game/progression.js";
-import { avatar, fill, h, icon, toast } from "./dom.js";
+import { avatar, faceUp, fill, h, icon, placeNames, toast } from "./dom.js";
 import { EDGES, LOOK, PAUSE_EXTRA, chosen, emblemColours, optionState, saveLook, shrinkImage } from "./look.js";
 import { meadow, play } from "./sound.js";
 import { levelBadge } from "./stats.js";
@@ -14,10 +14,15 @@ const BG_CATS = new Set(["pozadi-hry", "pozadi-menu"]);
 function sample() {
   const card = (cls, name, role, extra) => h("div", { class: `card ${cls}` },
     h("span", { class: "coord" }, "A1"), avatar(name, null, role), h("span", { class: "name" }, name), h("span", { class: "role" }, role), extra);
-  return h("div", { class: "grid sample", style: "--cols:3" },
-    card("hidden", "Ukázka", "skupina", h("span", { class: "text statement" }, "Výpověď")),
-    card("good", "Vzor", "skupina", h("span", { class: "verdict" }, "nevinný")),
-    card("bad", "Příklad", "skupina", h("span", { class: "verdict" }, "zločinec")));
+  // turned cards exactly as in the game (faceUp), so every option is seen on them
+  const turned = (cls, name, marked, text, kind) => h("div", { class: `card compact ${cls}` },
+    ...faceUp({ coord: "A1", name, role: "skupina", marked, verdict: marked ? "zločinec" : "nevinný", text, kind }));
+  const grid = h("div", { class: "grid sample", style: "--cols:3" },
+    card("hidden", "Ukázka", "skupina", null),
+    turned("good", "Vzor", false, "Výpověď o sousedech.", "statement"),
+    turned("bad", "Příklad", true, "„Hláška“", "quote"));
+  requestAnimationFrame(() => placeNames(grid));
+  return grid;
 }
 
 export function renderAppearance(root, app) {

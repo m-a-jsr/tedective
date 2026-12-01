@@ -77,6 +77,30 @@ export function initials(name) {
   return (parts.length > 1 ? parts[0][0] + parts[1][0] : name.slice(0, 2)).toUpperCase();
 }
 
+/** A turned card's face: a top bar with the cell on the left, the book's ■ / ○ mirrored on the right and the
+ *  name between them (below the bar when it does not fit there, see placeNames), the text in the middle, and a
+ *  bottom bar with the group (and the ★ number). The verdict is the card's colour, no word. */
+export function faceUp({ coord, name, role, marked, verdict, text = null, kind = "statement", star = null }) {
+  return [
+    h("span", { class: "top" }, h("span", { class: "coord" }, coord), h("span", { class: "name" }, name),
+      // a face-down card with its statement (variant B) has the same bars, without a verdict symbol
+      h("span", marked == null ? { class: "sym none" } : { class: `sym ${marked ? "marked" : "clear"}`, title: verdict })),
+    text ? h("span", { class: `text ${kind}` }, h("span", { class: "inner" }, text)) : h("span", { class: "text empty" }),
+    h("span", { class: "bottom" }, h("span", { class: "role" }, role),
+      star != null ? h("span", { class: "star" }, icon("star", 12), h("span", { class: "num" }, star)) : null)];
+}
+
+/** A name that does not fit between the cell and the symbol (a word too wide, or more than two lines) goes
+ *  on its own line under them: class name-below on the card. */
+export function placeNames(root) {
+  for (const card of root.querySelectorAll(".card .top")) {
+    card.classList.remove("name-below");
+    const n = card.querySelector(".name");
+    const lh = parseFloat(getComputedStyle(n).lineHeight) || 14;
+    if (n.scrollWidth > n.clientWidth + 1 || n.offsetHeight > 2 * lh + 2) card.classList.add("name-below");
+  }
+}
+
 /** Round picture of a character: the photo if there is one, else initials. */
 export function avatar(name, photos, group = "") {
   const src = photos?.get(name);
