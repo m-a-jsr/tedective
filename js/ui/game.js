@@ -14,19 +14,28 @@ import { askDialog, avatar, capitalize, confirmDialog, fill, formatTime, h, icon
 
 /** `opts.fromBook`: opened from the list as "in progress in the book", so start picking the last card. */
 export function renderGame(root, app, puzzle, opts = {}) {
-  let s = new Session(puzzle, app.progress[puzzle.id]);
+  // a puzzle marked as solved in the paper book opens face down and can be played again as practice:
+  // nothing is saved (the record, its XP and challenges stay as they are); "Odhalit" turns the cards
+  let practice = !!app.progress[puzzle.id]?.solvedInBook;
+  let s = new Session(puzzle, practice ? null : app.progress[puzzle.id]);
   let markMode = false;
   let bookMode = null;   // null | "last" (pick the last card from the book) | "fill" (add other solved cards)
   let hint = null;       // { statementCells, cell, stage }
   let picked = null;     // cell waiting for a verdict
 
   let award = null;      // XP and challenges from solving it just now
-  const save = () => app.saveProgress(puzzle.id, s.save()).then(res => {
+  const save = () => (practice ? Promise.resolve() : app.saveProgress(puzzle.id, s.save()).then(res => {
     if (!res) return;
     award = res;
     announce(res);
     draw();
-  });
+  }));
+  const reveal = () => {
+    practice = false;
+    s = new Session(puzzle, app.progress[puzzle.id]);
+    hint = null; markMode = false; closeSheet();
+    draw();
+  };
   const theme = puzzle.theme;
   const word = v => capitalize(words(theme, v).sg);
   const fresh = () => s.known.size === 1 && !s.mistakes && !s.fromBook;
@@ -84,8 +93,9 @@ export function renderGame(root, app, puzzle, opts = {}) {
         h("summary", { class: "tool", "aria-label": "Další" }, icon("dots")),
         h("div", { class: "menu panel" },
           item("Smazat značky", () => { s.clearMarks(); save(); draw(); }),
-          puzzle.book && fresh() && !bookMode ? item("Mám ji rozdělanou v knize", startBook) : null,
-          puzzle.book && !s.solved && !bookMode ? item("Vyřešeno v knize", solvedInBook) : null,
+          puzzle.book && fresh() && !bookMode && !practice ? item("Mám ji rozdělanou v knize", startBook) : null,
+          puzzle.book && !s.solved && !bookMode && !practice ? item("Vyřešeno v knize", solvedInBook) : null,
+          practice ? item("Odhalit karty", reveal) : null,
           puzzle.code ? item("Kód hádanky", showCode) : null,
           FEATURES.print ? item("Vytisknout / PDF", () => printPuzzle(puzzle)) : null,
           puzzle.book ? null : item("Smazat hádanku", onDelete),
@@ -128,7 +138,10 @@ export function renderGame(root, app, puzzle, opts = {}) {
     markBtn.setAttribute("aria-pressed", String(markMode));
     markBtn.classList.toggle("on", markMode);
     drawTools();
-    banner.hidden = !bookMode;
+    banner.hidden = !bookMode && !practice;
+    if (practice && !bookMode) banner.replaceChildren(
+      h("p", {}, "Vyřešeno v knize. Karty jsou rubem nahoru – můžeš si ji zahrát znovu, nic se neukládá."),
+      h("button", { class: "primary", onclick: reveal }, "Odhalit"));
     if (bookMode === "last") banner.replaceChildren(h("p", {}, "Ťukni na kartu, jejíž nápovědu jsi v knize odkryla naposledy."),
       h("button", { onclick: () => { bookMode = null; draw(); } }, "Zrušit"));
     if (bookMode === "fill") banner.replaceChildren(h("p", {}, "Máš v knize vyřešené ještě jiné karty? Ťukni na ně."),
@@ -232,6 +245,10 @@ export function renderGame(root, app, puzzle, opts = {}) {
   }
 
   async function onReset() {
+    if (practice) {                    // practice only starts over; the book record stays
+      s = new Session(puzzle, null); hint = null; markMode = false; draw();
+      return;
+    }
     const ok = await confirmDialog(`Začít hádanku ${puzzle.title} znovu?`,
       "Smaže se postup v této hádance a její chyby, nápovědy a čas. XP, level, výzvy a odměny zůstanou.",
       { ok: "Začít znovu" });
@@ -261,6 +278,12 @@ export function renderGame(root, app, puzzle, opts = {}) {
   }
 
   function showSummary() {
+    if (practice) {
+      fill(summary, h("h2", {}, icon("check"), "Vyřešeno znovu"),
+        h("p", { class: "note" }, `Nanečisto, nic se neukládá (chyby ${s.mistakes}, čas ${formatTime(s.time())}). Hádanka zůstává vyřešená v knize.`),
+        h("a", { class: "button", href: "#/" }, "Zpět na seznam"));
+      return;
+    }
     const ev = award?.event ?? [...app.history].reverse().find(e => e.kind === "solve" && e.puzzle === puzzle.id);
     fill(summary, 
       h("h2", {}, icon("check"), s.solvedInBook ? "Vyřešeno v knize" : "Vyřešeno"),
