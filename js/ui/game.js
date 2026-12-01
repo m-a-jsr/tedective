@@ -122,36 +122,45 @@ export function renderGame(root, app, puzzle, opts = {}) {
       picked === i ? "picked" : "", hint?.stage === 2 && hint.cell === i ? "hint-cell" : "",
       hint?.statementCells.includes(i) ? "hint-st" : "",
       focus?.from === i ? "focus-from" : "", focus?.named.has(i) ? "focus-named" : focus?.about.has(i) ? "focus-about" : "",
-      // long statements get a smaller font so the card keeps its size
       // a card with text is compact (small photo next to the name), so turning it over does not make it bigger
       solved || text ? "compact" : "",
       lengthClass(text)].filter(Boolean).join(" ");
-    return h("button", { class: cls, onclick: () => onCard(i), "aria-label": `${puzzle.grid.label(i)} ${puzzle.names[i]}` },
+    const label = `${puzzle.grid.label(i)} ${puzzle.names[i]}${solved ? `, ${words(theme, state).sg}` : ""}`;
+    if (solved) return h("button", { class: cls, onclick: () => onCard(i), "aria-label": label },
+      ...faceUp(i, state, text, s.visible(i) ? "statement" : "quote"));
+    return h("button", { class: cls, onclick: () => onCard(i), "aria-label": label },
       h("span", { class: "coord" }, puzzle.grid.label(i)),
-      solved && i === puzzle.star && puzzle.number != null
-        ? h("span", { class: "star" }, icon("star", 14), h("span", { class: "num" }, puzzle.number)) : null,
       h("span", { class: "head" }, avatar(puzzle.names[i], app.photos, puzzle.roles[i]),
         h("span", { class: "name" }, puzzle.names[i])),
-      h("span", { class: "sub" }, h("span", { class: "role" }, puzzle.roles[i]),   // the role stays: statements about roles need it
-        solved ? h("span", { class: "verdict" }, words(theme, state).sg) : null),
-      text ? h("span", { class: s.visible(i) ? "text statement" : "text quote" }, text) : null);
+      h("span", { class: "sub" }, h("span", { class: "role" }, puzzle.roles[i])),   // the role stays: statements about roles need it
+      text ? h("span", { class: "text statement" }, text) : null);
+  }
+
+  /** A turned card (variant "jen značka"): the verdict only as its colour and the book's ■ / ○,
+   *  the name on the line of the cell when it fits, the group under it, then the text. No photo. */
+  function faceUp(i, state, text, kind) {
+    return [
+      h("span", { class: "top" }, h("span", { class: "coord" }, puzzle.grid.label(i)),
+        h("span", { class: `sym ${state ? "marked" : "clear"}`, title: words(theme, state).sg }),
+        h("span", { class: "name" }, puzzle.names[i])),
+      i === puzzle.star && puzzle.number != null
+        ? h("span", { class: "star" }, icon("star", 14), h("span", { class: "num" }, puzzle.number)) : null,
+      h("span", { class: "sub" }, h("span", { class: "role" }, puzzle.roles[i])),
+      text ? h("span", { class: `text ${kind}` }, text) : null];
   }
 
   const lengthClass = text => text && text.length > 75 ? "text-xl" : text && text.length > 55 ? "text-l" : "";
   /** Every card gets, for the whole game, the height of the tallest card once turned over (with its statement
    *  or quote), so turning a card over never makes it or its row bigger. Measured on invisible copies. */
   function sizeCards() {
-    const longWord = [true, false].map(v => words(theme, v).sg).sort((x, y) => y.length - x.length)[0];
     const probe = h("div", { class: grid.className, "aria-hidden": "true",
       style: `--cols:${puzzle.grid.cols};position:absolute;visibility:hidden;pointer-events:none;width:${grid.clientWidth}px;grid-auto-rows:auto` });
     for (let i = 0; i < puzzle.grid.n; i++) {
       const text = puzzle.statements.has(i) ? puzzle.texts[i] : puzzle.quotes[i] ? `„${puzzle.quotes[i]}“` : null;
-      probe.append(h("div", { class: ["card compact good", lengthClass(text)].join(" ") },
-        h("span", { class: "coord" }, puzzle.grid.label(i)),
-        h("span", { class: "head" }, avatar(puzzle.names[i], app.photos, puzzle.roles[i]), h("span", { class: "name" }, puzzle.names[i])),
-        h("span", { class: "sub" }, h("span", { class: "role" }, puzzle.roles[i]), h("span", { class: "verdict" }, longWord)),
-        // measured at 10 px: a long text then fits with a smaller font (fitTexts) instead of making all cards tall
-        text ? h("span", { class: "text overflow", style: "font-size:10px" }, text) : null));
+      const face = faceUp(i, false, text, "statement");
+      // measured at 10 px: a long text then fits with a smaller font (fitTexts) instead of making all cards tall
+      if (text) Object.assign(face[3], { className: "text overflow", style: "font-size:10px" });
+      probe.append(h("div", { class: ["card compact good", lengthClass(text)].join(" ") }, ...face));
     }
     grid.after(probe);
     const tallest = Math.max(...[...probe.children].map(c => c.offsetHeight));

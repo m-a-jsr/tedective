@@ -107,6 +107,15 @@ img.avatar { object-fit: cover; padding: 0; }
 .card.compact .verdict { font-size: 10px; }
 .card.compact .text { flex: 1 1 0; min-height: 0; overflow: hidden; margin-top: 2px; width: 100%; }
 .card.compact .text.overflow { flex-basis: auto; }
+/* a turned card: cell, ■ / ○ and the name on one line (the name drops below when it does not fit), no photo */
+.card.good, .card.bad { padding-top: 5px; }
+.card .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 4px; width: 100%; }
+.card .top .coord { position: static; font-size: 11px; }
+.card .top .name { text-align: center; }
+.card .sym { width: 9px; height: 9px; flex: none; box-sizing: border-box; }
+.card .sym.marked { background: currentColor; }
+.card .sym.clear { border: 1.5px solid currentColor; border-radius: 50%; }
+.card:has(.star) .top { padding-right: 34px; }
 /* narrow cards (5 columns on a phone): no room for the photo next to the name, so a turned card shows just the name */
 .grid .card { container-type: inline-size; }
 @container (max-width: 72px) {
