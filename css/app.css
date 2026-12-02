@@ -266,6 +266,11 @@ body.selecting .puzzles a.picked { border: 2px solid var(--accent); background: 
 .book-bar p { margin: 0; }
 .book-bar .actions { justify-content: flex-end; }
 body.selecting .home { padding-bottom: 140px; }
+.pick-group { display: none; font-size: 13px; padding: 3px 10px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+body.selecting .pick-group:not([hidden]) { display: inline-block; }
+.book-bar .pick-group { font-size: inherit; padding: 8px 12px; font-weight: inherit; }
+.section h3.level { display: flex; align-items: center; gap: 8px; }
+.section h3.level .pick-group { margin-left: auto; }
 
 /* profiles */
 .profiles { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }

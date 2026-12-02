@@ -22,15 +22,41 @@ export function renderHome(root, app) {
 
   // marking puzzles from the paper book: several as solved there, or one as in progress there
   const picked = new Set();
+  const anchors = new Map();          // puzzle id -> its link in the list
+  const groups = [];                  // bulk pick buttons: a section, a difficulty group in it, or the whole book
   const selecting = () => document.body.classList.contains("selecting");
+  const pickable = p => p.book && !app.progress[p.id]?.solvedAt;
+  const groupButton = (items, what = "") => {
+    const list = items.filter(pickable);
+    const btn = h("button", { class: "pick-group", hidden: !list.length, onclick: e => {
+      e.preventDefault();
+      const all = list.every(p => picked.has(p));
+      for (const p of list) {
+        if (all) picked.delete(p); else picked.add(p);
+        anchors.get(p.id)?.classList.toggle("picked", !all);
+      }
+      drawBar();
+    } });
+    groups.push({ btn, list, what });
+    return btn;
+  };
+  const drawGroups = () => {
+    for (const { btn, list, what } of groups) {
+      const all = list.length && list.every(p => picked.has(p));
+      btn.textContent = (all ? "Odebrat" : "Vybrat") + what;
+      btn.setAttribute("aria-pressed", String(!!all));
+    }
+  };
   const bookBar = h("div", { class: "book-bar panel", hidden: true });
   const drawBar = () => {
     bookBar.hidden = !selecting();
     const n = picked.size;
+    drawGroups();
     fill(bookBar,
-      h("p", {}, n ? `Vybráno: ${n}` : "Ťukni na hádanky, které máš v knize vyřešené nebo rozdělané."),
+      h("p", {}, n ? `Vybráno: ${n}` : "Ťukni na hádanky, které máš v knize vyřešené nebo rozdělané, nebo vyber celou sekci."),
       h("div", { class: "actions row" },
         h("button", { onclick: () => toggleSelect(false) }, "Zrušit"),
+        allBtn,
         n === 1 ? h("button", { onclick: inProgress }, "Rozdělaná v knize") : null,
         h("button", { class: "primary", disabled: !n, onclick: solvedInBook }, "Vyřešeno v knize")));
   };
@@ -49,10 +75,13 @@ export function renderHome(root, app) {
     a.classList.toggle("picked", picked.has(p));
     drawBar();
   };
+  const allBtn = groupButton(app.content.puzzles, " vše");
+  allBtn.classList.add("pick-all");
   const solvedInBook = async () => {
     const list = [...picked];
     const used = await askDialog("Použila jsi v knize nápovědu?",
-      `${list.length === 1 ? "Hádanka se počítá" : "Hádanky se počítají"} do XP, ale ne do výzev na čas.`,
+      list.length === 1 ? "Hádanka se počítá do XP, ale ne do výzev na čas."
+        : `Označíš ${list.length} ${list.length < 5 ? "hádanky" : "hádanek"} jako vyřešené v knize. Počítají se do XP, ale ne do výzev na čas.`,
       [{ label: list.length > 1 ? "Ano, u všech" : "Ano", value: true }, { label: list.length > 1 ? "Ne, u žádné" : "Ne", value: false, primary: true }]);
     if (used == null) return;
     for (const p of list) {
@@ -78,18 +107,18 @@ export function renderHome(root, app) {
     // a section with two difficulty groups (weekend, top) shows them as two lists
     const levels = [...new Set(items.map(p => p.level))];
     const lists = levels.length > 1
-      ? levels.map(lv => [h("h3", { class: "level" }, LEVEL_TITLE[lv] ?? lv),
-        h("ul", { class: "puzzles" }, items.filter(p => p.level === lv).map(p => puzzleRow(p, app, onPick)))])
-      : h("ul", { class: "puzzles" }, items.map(p => puzzleRow(p, app, onPick)));
+      ? levels.map(lv => [h("h3", { class: "level" }, LEVEL_TITLE[lv] ?? lv, groupButton(items.filter(p => p.level === lv))),
+        h("ul", { class: "puzzles" }, items.filter(p => p.level === lv).map(p => puzzleRow(p, app, onPick, anchors)))])
+      : h("ul", { class: "puzzles" }, items.map(p => puzzleRow(p, app, onPick, anchors)));
     return h("section", { class: "panel section" },
-      h("h2", {}, icon(sec.icon), sec.title, h("span", { class: "count" }, `${solved}/${items.length}`)), lists);
+      h("h2", {}, icon(sec.icon), sec.title, h("span", { class: "count" }, `${solved}/${items.length}`), groupButton(items)), lists);
   });
 
   const mine = app.generated;
   const own = mine.length ? h("section", { class: "panel section" },
     h("h2", {}, icon("plus"), "Vlastní hádanky",
       h("span", { class: "count" }, `${mine.filter(p => app.progress[p.id]?.solvedAt).length}/${mine.length}`)),
-    h("ul", { class: "puzzles" }, mine.map(p => puzzleRow(p, app, onPick)))) : null;
+    h("ul", { class: "puzzles" }, mine.map(p => puzzleRow(p, app, onPick, anchors)))) : null;
 
   // two views: Menu (the app's sections as footprints) and Hádanky (the puzzle lists); the device remembers which
   const view = homeView();
@@ -154,18 +183,19 @@ function footprint(left) {
     `${left ? "" : ' style="transform:scaleX(-1)"'}>${shape}</svg>` });
 }
 
-function puzzleRow(p, app, onPick) {
+function puzzleRow(p, app, onPick, anchors) {
   const pr = app.progress[p.id];
   // "nové" only on the player's own generated puzzles; untouched book puzzles carry no label
   let state = p.book ? null : h("span", { class: "pill" }, "nové");
   if (pr?.solvedAt) state = h("span", { class: "pill done" }, icon("check", 14),
     pr.solvedInBook ? "v knize" : pr.mistakes ? `chyby ${pr.mistakes}` : "bez chyby");
   else if (pr?.known?.length > 1) state = h("span", { class: "pill doing" }, `${pr.known.length}/${p.grid.n}`);
-  return h("li", {},
-    h("a", { href: `#/hra/${p.id}`, onclick: e => onPick(e, p, e.currentTarget) },
+  const a = h("a", { href: `#/hra/${p.id}`, onclick: e => onPick(e, p, e.currentTarget) },
       h("span", { class: "no" }, p.book ? p.no : p.title.replace("Vlastní ", "V")),
       h("span", { class: "meta" }, `${p.grid.cols}×${p.grid.rows}`, p.variant === "B" ? h("span", { class: "tag" }, "B") : null),
-      state));
+      state);
+  anchors?.set(p.id, a);
+  return h("li", {}, a);
 }
 
 /** Bell for "Novinky" in the bar, with the number of unread items (counted after the screen is drawn). */
