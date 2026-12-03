@@ -39,10 +39,5 @@ export function helpBody() {
       h("section", { class: "panel" },
         h("h2", {}, "Varianta B"),
         h("p", {}, "Všechny výpovědi jsou vidět hned od začátku, odhalují se jen verdikty.")),
-      h("section", { class: "panel" },
-        h("h2", {}, "Finále"),
-        h("p", {}, "Výpovědi jsou česky, anglicky, španělsky a kódem. Kód je anglický text: každé písmeno je jeho pořadí " +
-          "v anglické abecedě (A = 1, … Z = 26), písmena slova spojuje pomlčka, slova odděluje lomítko, čísla zůstávají " +
-          "číslicemi se značkou # (#2 = 2) a políčko zůstává v závorce.")),
   ];
 }
