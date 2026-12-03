@@ -5,22 +5,22 @@ import { h, icon } from "./dom.js";
 
 const TERMS = [
   ["(B3)", "políčko osoby: písmeno je sloupec, číslo řádek."],
-  ["sousedí", "osoby ve vedlejších políčkách, i šikmo. Každá osoba má nejvýš 8 sousedů, sama sebe mezi ně nepočítá."],
-  ["mj. X", "„mimo jiné X“: X je jedním z nich."],
+  ["Sousedí", "osoby ve vedlejších políčkách, i šikmo. Každá osoba má nejvýš 8 sousedů, sama sebe mezi ně nepočítá."],
+  ["Mj. X", "„mimo jiné X“: X je jedním z nich."],
   ["Společní sousedé X a Y", "osoby, které sousedí s X i s Y zároveň."],
   ["Nad / pod / vlevo od / vpravo od X", "celý zbytek sloupce (řádku) od X tím směrem, ne jen nejbližší políčko."],
   ["Mezi X a Y", "políčka ležící mezi nimi ve stejném řádku nebo sloupci, bez nich samotných."],
   ["Okraj mřížky", "všechna políčka na kraji. Rohy: čtyři rohová políčka."],
   ["Skupina …", "osoby se stejným označením pod jménem (rodinka, láska, …)."],
   ["Jména na T", "osoby, jejichž jméno začíná tím písmenem."],
-  ["z toho / z nich", "kolik z právě jmenovaných osob splňuje i druhou část věty."],
-  ["jeden úsek", "ty osoby stojí v řádku (sloupci) těsně za sebou, bez mezery, a aspoň jedna taková tam je. " +
+  ["Z toho / z nich", "kolik z právě jmenovaných osob splňuje i druhou část věty."],
+  ["Jeden úsek", "ty osoby stojí v řádku (sloupci) těsně za sebou, bez mezery, a aspoň jedna taková tam je. " +
     "U sousedů jedné osoby: spojují se stranou políčka, ne jen rohem (šikmo se nepočítá)."],
-  ["sousedí s jiným …", "každý takový má aspoň jednoho souseda stejného druhu, a aspoň jeden takový tam je."],
-  ["víc než každý jiný řádek", "žádný jiný řádek jich nemá stejně ani víc."],
+  ["Sousedí s jiným …", "každý takový má aspoň jednoho souseda stejného druhu, a aspoň jeden takový tam je."],
+  ["Víc než každý jiný řádek", "žádný jiný řádek jich nemá stejně ani víc."],
   ["Jediný řádek se 2 …", "ostatní řádky mají jiný počet."],
-  ["aspoň 2", "2 nebo víc."],
-  ["lichý počet", "1, 3, 5, …"],
+  ["Aspoň 2", "2 nebo víc."],
+  ["Lichý počet", "1, 3, 5, …"],
 ];
 
 export function renderHelp(root) {
